@@ -3,7 +3,8 @@ import { mkdir, rm, cp, readFile, writeFile, readdir } from "node:fs/promises";
 import { writePages } from "./pages.mjs";
 import { createHash } from 'node:crypto';
 await mkdir('dist', {recursive:true});
-for (const name of ['index.html','app.js','validation.js','auth-motion.css','auth-motion.js']) await cp('src/auth/'+name, 'dist/'+name);
+await cp('public', 'dist', { recursive: true });
+for (const name of ['index.html','app.js','validation.js','auth-motion.css','auth-motion.js','auth-shaders.js']) await cp('src/auth/'+name, 'dist/'+name);
 await cp('src/home/app.js', 'dist/workspace.js');
 await cp('src/account.css', 'dist/account.css');
 const pdfWorkerBytes = await readFile('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs');
@@ -11,6 +12,7 @@ const pdfWorkerName = `pdf.worker.${createHash('sha256').update(pdfWorkerBytes).
 await mkdir('dist/vendor', {recursive:true});
 await writeFile('dist/vendor/'+pdfWorkerName, pdfWorkerBytes);
 await writePages();
+await import('./create-examples.mjs');
 await build({entryPoints:["src/workspace-client.js"],outfile:"dist/workspace-client.js",bundle:true,format:"iife",minify:true,target:["es2022"],charset:"utf8",logLevel:"info"});
 await build({entryPoints:["src/account-client.js"],outfile:"dist/account-client.js",bundle:true,format:"iife",minify:true,target:["es2022"],charset:"utf8",logLevel:"info"});
 for (const name of await readdir('dist')) {

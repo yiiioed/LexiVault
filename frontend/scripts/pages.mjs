@@ -19,16 +19,9 @@ function dialogs() {
 }
 async function writePages() {
   await mkdir("dist", { recursive: true });
-  let home = (await readFile("dist/home.html", "utf8")).replace(/(href="[^"?]+\.css)\?v=[^" ]+/g,'$1');
-  const shared = "<!-- shared-sidebar:start -->" + sidebarMarkup("assistant") + "<!-- shared-sidebar:end -->";
-  if (home.includes("<!-- shared-sidebar:start -->")) home = home.replace(/<!-- shared-sidebar:start -->[\s\S]*?<!-- shared-sidebar:end -->/, shared);
-  else home = home.replace(/<aside class="sidebar"[\s\S]*?<\/aside>/, shared);
-  home = home.replace(/<div class="workspace-shell[^"]*" id="workspace-shell">/, '<div class="workspace-shell lv-shell" id="workspace-shell" data-sidebar-shell>');
-  home = home.replace(/<button class="sidebar-scrim"([^>]*id="sidebar-scrim"[^>]*)><\/button>/, '<button class="lv-sidebar-scrim"$1></button>');
-  home = home.replace('<div class="workspace-main">', '<div class="workspace-main" data-sidebar-main>');
-  home = home.replace(/id="mobile-menu"/g, 'id="nav-open"');
-  if (!home.includes('href="sidebar.css"')) home = home.replace('<script src="workspace.js" defer><\/script>', '<link rel="stylesheet" href="sidebar.css"><script>' + sidebarBoot + '<\/script><script src="sidebar.js" defer><\/script>\n  <script src="workspace.js" defer><\/script>');
-  home = home.replace('<body class="workspace-page">', '<body class="workspace-page" data-feature="assistant">');
+  const home = (await readFile("src/home/home.html", "utf8"))
+    .replace("<!-- sidebar-boot -->", () => sidebarBoot)
+    .replace("<!-- shared-sidebar -->", () => sidebarMarkup("assistant"));
   await writeFile("dist/home.html", home);
   await writeFile("dist/plans.html", base("plans", "研究计划", planner()).replace('</head>','<link rel="stylesheet" href="explorer.css"></head>'));
   await writeFile("dist/discover.html", base("discover", "文献发现", discoveryPage(), "discover").replace('<link rel="stylesheet" href="sidebar.css">', '<link rel="stylesheet" href="discover.css"><link rel="stylesheet" href="sidebar.css">'));

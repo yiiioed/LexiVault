@@ -1,4 +1,4 @@
-# research-vault
+# LexiVault
 面向科研学习的本地文献、笔记与 AI 知识库
 
 现阶段已实现 arXiv 和 OpenAlex 文献检索、PDF 入库，以及工作空间文献列表、PDF 阅读、本地 Markdown 笔记和选区批注。
@@ -17,13 +17,17 @@ backend\.venv\Scripts\python -m backend
 
 打开 <http://127.0.0.1:8000/index.html> 注册、登录。首次注册前需要在运行环境配置 SMTP 发信参数。关闭服务窗口即可停止。
 
-首次在另一台机器准备环境（已在 Python 3.12 验证）：
+首次克隆后，请先安装 Node.js（建议 22.22.2 或更新的 22.x，或 24.15.0 或更新的 24.x）和 Python 3.12。在项目根目录用 PowerShell 执行以下命令。前端页面由源码构建，仓库不包含 `frontend/dist`。
 
 ```powershell
+npm --prefix frontend ci
+npm --prefix frontend run build
 python -m venv backend/.venv
 backend\.venv\Scripts\python -m pip install -r backend/requirements-lock.txt
 backend\.venv\Scripts\python -m backend
 ```
+
+拉取前端更新后重新执行 `npm --prefix frontend run build`。依赖锁文件变化时，先执行 `npm --prefix frontend ci`。
 
 若 8000 端口已被前端预览占用，请停止原预览或加 `--port 8001`。阅读功能需由 Python 服务同时提供页面和接口；只运行前端 `npm start` 不会提供本地笔记接口。
 

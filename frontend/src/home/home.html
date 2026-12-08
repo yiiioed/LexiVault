@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-page="workspace">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f9f7f2">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="LexiVault 科研助手 — 围绕文献提问、比较与推敲，让每个想法都有据可循。">
+  <title>科研助手 · LexiVault</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" as="font" href="assets/lexi-serif-700.woff" type="font/woff" crossorigin>
+  <link rel="preload" as="font" href="assets/lexi-sans-400.woff" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="workspace.css">
+  <script>try { const theme = localStorage.getItem('lexivault.theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; } catch (_) {}</script>
+  <link rel="stylesheet" href="sidebar.css">
+  <script><!-- sidebar-boot --></script>
+  <script src="sidebar.js" defer></script>
+  <script src="workspace.js" defer></script>
+</head>
+<body class="workspace-page" data-feature="assistant">
+  <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+    <symbol id="i-logo" viewBox="0 0 44 44"><path fill="currentColor" d="M2 1h9v23.5c0 3.8 1.2 5.8 5.9 8.4l-3.2 6.1-7.4-4C3 33.2 2 30 2 25.2Z"/><path fill="currentColor" d="M25.2 18h11.2L23.3 42H12.1Z"/><path fill="var(--logo-fold, #aaa39f)" d="m31.9 4-5.5 10h11.1L43 4Z"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><path d="m11 5-7 7 7 7m8-14-7 7 7 7"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21.5 11.4a9.3 9.3 0 0 1-9.7 8.9 10.8 10.8 0 0 1-4.3-.9L2 22l1.7-5.6a8.2 8.2 0 0 1-1.5-5 9.7 9.7 0 0 1 19.3 0Z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="8"/><path d="m16.5 16.5 6 6"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3.5"/><path d="M4 5v13.5a8 3.5 0 0 0 16 0V5M4 11.5a8 3.5 0 0 0 16 0"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 2h10l5 5v15H5Z"/><path d="M15 2v6h5M8 11h7M8 15h5M8 18h3"/><path d="M2 6h3"/></symbol>
+    <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="3"/><circle cx="4.5" cy="19" r="3"/><circle cx="20" cy="19" r="3"/><path d="m10.5 7-4.6 9.3m7.7-9.3 5 9.2M7.5 19H17"/></symbol>
+    <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M8 4H3v18h18V4h-5"/><rect x="8" y="1.5" width="8" height="5" rx="1"/><path d="m7 13 3 3 7-7"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="m9 2-1 3-3 .5-1.8 3.1L5 11l-.2 2.5-2 2 1.8 3.2L8 19l1.5 3h4l1.5-3 3.4-.3 1.8-3.2-2-2L18 11l1.8-2.4L18 5.5 15 5l-1-3Z"/><circle cx="11.5" cy="12" r="4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.22 4.22l2.12 2.12m11.32 11.32 2.12 2.12m0-15.56-2.12 2.12M6.34 17.66l-2.12 2.12"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 13.1A8.9 8.9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 4.5h6l2.5 3H21a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z"/><path d="M2 8h9.5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5Z"/><path d="M14 2v6h5M8 12h7M8 16h7"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8.9 8.5a3.2 3.2 0 0 1 6.2 1c0 2-3.1 2-3.1 4.5"/><circle cx="12" cy="17.4" r=".8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="16" rx="1"/><path d="M7 6V2h14v16h-5"/></symbol>
+    <symbol id="i-like" viewBox="0 0 24 24"><path d="M8 9.5 11 3c.7-1.7 3-.7 2.8 1.2L13 9h6.3a1.7 1.7 0 0 1 1.6 2.1L19 20H8ZM3 10h5v11H3Z"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5"/></symbol>
+  </defs></svg>
+  <a class="skip-link" href="#question">跳转到提问框</a>
+  <div class="workspace-shell lv-shell" id="workspace-shell" data-sidebar-shell>
+    <button class="lv-sidebar-scrim" id="sidebar-scrim" type="button" aria-label="关闭侧边栏" hidden></button>
+    <!-- shared-sidebar -->
+
+    <div class="workspace-main" data-sidebar-main>
+      <header class="workspace-topbar"><div class="topbar-left"><button class="icon-button mobile-menu" id="nav-open" type="button" aria-label="展开导航" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button><p class="breadcrumb"><span>科研智能体</span><span class="breadcrumb-separator" aria-hidden="true">/</span><span id="conversation-title">新对话</span></p></div><div class="topbar-right"><span class="local-mode"><i class="status-dot" aria-hidden="true"></i>本地模式</span><span class="topbar-divider" aria-hidden="true"></span><button class="icon-button help-button" type="button" id="help-button" aria-label="使用帮助" aria-controls="help-dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button></div></header>
+      <main class="research-main" id="main-content">
+        <div class="conversation-scroll" id="conversation-scroll">
+          <div class="research-heading"><p class="research-eyebrow">RESEARCH WITH EVIDENCE</p><h1><span>让每个想法</span><span class="hero-comma">，</span><span>都有据可循</span><span class="hero-period">。</span></h1><div class="scope-row"><div class="popover-anchor"><button class="scope-button" id="scope-button" type="button" aria-expanded="false" aria-controls="scope-menu"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span id="scope-label">范围：选择工作空间</span><svg class="icon selector-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><div class="scope-popover popover" id="scope-menu" role="menu" aria-label="回答范围" hidden><p class="popover-label">仅在你选择的范围内寻找证据</p><button class="popover-item" role="menuitemradio" aria-checked="true" type="button" data-scope="vault"><span>当前知识库</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></button><button class="popover-item" role="menuitemradio" aria-checked="false" type="button" data-scope="selected"><span>已选文献</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></button></div></div><p class="scope-caption">仅依据所选资料回答</p></div></div>
+          <section class="conversation" id="conversation" aria-label="科研对话" aria-live="polite" aria-relevant="additions text"><p class="empty-conversation">请先打开工作空间，开始你的研究。</p></section>
+        </div>
+        <div class="composer-dock"><form class="composer-box" id="composer-form"><div class="context-list" id="context-list" aria-label="已选研究文献"></div><label class="sr-only" for="question">你的研究问题</label><textarea id="question" name="question" rows="1" maxlength="12000" placeholder="继续追问，或提出新的研究问题…" enterkeyhint="send"></textarea><div class="composer-bottom"><div class="popover-anchor model-control"><button class="model-selector" id="model-button" type="button" aria-expanded="false" aria-controls="model-menu"><span id="model-label">本地模型</span><svg class="icon selector-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><div class="model-popover popover" id="model-menu" role="menu" aria-label="模型选择" hidden><p class="popover-label">选择回答模型</p><button class="popover-item" role="menuitemradio" aria-checked="true" type="button" data-model="local"><span>本地模型</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></button><p class="popover-hint" id="model-hint">当前尚未连接模型服务</p></div></div><div class="send-group"><button class="send-button" id="send-button" type="submit" aria-label="发送研究问题"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button><span class="send-hint">Enter 发送</span></div></div></form><p class="composer-note">基于原文证据回答 <span aria-hidden="true">·</span> 重要结论请核验出处</p></div>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="workspace-dialog module-dialog" id="module-dialog" aria-labelledby="module-title"><div class="drawer-header"><div><p class="dialog-eyebrow">LEXIVAULT WORKSPACE</p><h2 id="module-title">文献库</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="关闭面板"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="module-content" id="module-content"></div></dialog>
+  <dialog class="workspace-dialog source-dialog" id="source-dialog" aria-labelledby="source-title"><div class="drawer-header"><div><p class="dialog-eyebrow" id="source-eyebrow">SOURCE & EVIDENCE</p><h2 id="source-title">原文引用</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="关闭原文"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="source-content" id="source-content"></div></dialog>
+  <dialog class="workspace-dialog small-dialog" id="help-dialog" aria-labelledby="help-title"><div class="drawer-header"><div><p class="dialog-eyebrow">YOUR RESEARCH, GROUNDED.</p><h2 id="help-title">与自己的知识对话</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="关闭帮助"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="help-content"><p>在侧边栏管理文献、笔记与研究任务，在对话中明确资料范围，再围绕证据提出问题。</p><dl class="shortcut-list"><div><dt>发送问题</dt><dd><kbd>Enter</kbd></dd></div><div><dt>输入换行</dt><dd><kbd>Shift</kbd> + <kbd>Enter</kbd></dd></div><div><dt>关闭菜单或面板</dt><dd><kbd>Esc</kbd></dd></div></dl><p class="quiet-note">首次打开时展示一段界面示例。示例文献尚未附原文；真实问答需要连接模型与检索服务。你的新对话与笔记会保存在当前浏览器。</p></div></dialog>
+  <dialog class="workspace-dialog small-dialog" id="rename-dialog" aria-labelledby="rename-title"><div class="drawer-header"><h2 id="rename-title">重命名对话</h2><button class="icon-button" type="button" data-close-dialog aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div><form id="rename-form" class="rename-form"><label for="rename-input">对话标题</label><input id="rename-input" name="title" maxlength="60" required><button class="panel-primary" type="submit">保存名称</button></form></dialog>
+  <input type="file" id="literature-input" accept=".pdf,.md,.txt" multiple hidden>
+  <input type="file" id="backup-input" accept="application/json,.json" hidden>
+  <div class="workspace-toast" id="workspace-toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

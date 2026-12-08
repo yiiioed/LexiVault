@@ -1,6 +1,6 @@
 # LexiVault 研究工作空间
 
-登录后可恢复个人偏好、工作空间列表和当前空间。退出或切换账号时，旧页面返回登录页，草稿按账号和空间保存。通过菜单的“打开工作空间”选择本机目录。不同账号选择同一目录后可以编辑同一份文件，各自保留打开记录。详见 [数据库说明](../backend/DATABASE.md)。
+登录后可恢复个人偏好、工作空间列表和当前空间。退出或切换账号时，旧页面返回登录页，草稿按账号和空间保存。通过菜单的“打开工作空间”选择本机目录。不同账号选择同一目录后可以编辑同一份文件，各自保留打开记录。详见 [数据库说明](../README.md)。
 
 ## 当前空间与空白初始状态
 
@@ -12,7 +12,7 @@
 
 文献阅读页已替换为真实三栏界面：工作空间论文列表、PDF 原文、Markdown 阅读笔记。支持本地导入、页码与缩放、选文摘录、引用跳转、本地自动保存、外部修改检测和冲突副本。
 
-这部分需在项目根目录启动 Python 后端：`backend\.venv\Scripts\python -m backend`，再打开 <http://127.0.0.1:8000/reader.html>。只运行下文 `npm start` 可以预览其他前端页面，但不会提供阅读页的本地文件接口。安装与工作空间位置见根目录 README 和 `backend/README.md`。
+这部分需在项目根目录启动 Python 后端：`backend\.venv\Scripts\python -m backend`，再打开 <http://127.0.0.1:8000/reader.html>。只运行下文 `npm start` 可以预览其他前端页面，但不会提供阅读页的本地文件接口。安装与工作空间位置见[根目录 README](../README.md)。
 
 后文保留原前端原型说明。
 
@@ -22,21 +22,18 @@
 
 v0.4.2：文献发现移除独立顶栏、来源选择行与“前端交互预览”行，标题与检索合并为紧凑工具栏，把更多视口留给核心三栏。来源勾选收进“来源与凭据”，应用后统一生效。年份筛选参照本轮 OpenAlex 截图，加入数量浮层、双端拖动时间轴、键盘操作与精确年份输入。继续保留局部滚动、分页和日夜主题。详见 [本轮分析与改动](docs/DISCOVERY-UI-UPDATE.md) 和 [来源与试用说明](docs/DISCOVERY-SOURCES.md)。
 
-## 直接启动
+## 从源码构建
 
-需要 Node.js 22 或以上。在项目根目录运行：
-
-```bash
-npm start
-```
-
-打开文献发现 <http://127.0.0.1:8000/discover.html>，或研究计划 <http://127.0.0.1:8000/plans.html>。交付包包含已构建的 `dist/`，仅体验无需安装依赖、配置模型或安装 Neo4j。请通过 HTTP 打开，不要双击 HTML。也可以运行：
+在 `frontend` 目录执行以下命令。Node.js 版本和完整应用启动方式见[根目录 README](../README.md)。
 
 ```bash
-python -m http.server 8000 --directory dist
+npm ci
+npm run build
 ```
 
-固定使用相同浏览器、地址和端口，才能看到同一份本地计划。在线站点和本地启动的数据分别保存，可以用完整 ZIP 备份迁移。详细操作见 [QUICKSTART](docs/QUICKSTART.md)。
+构建会从 `src/home/home.html` 生成首页，从 `public/` 复制样式、字体和图片，并生成示例文件。所有输出写入 `dist/`，无需旧版交付包。请直接修改源文件，重新构建后刷新浏览器。
+
+`npm start` 仅用于静态预览。使用登录、工作空间和文献阅读功能时，请从项目根目录启动 Python 服务。
 
 ## 五个入口
 
@@ -94,7 +91,7 @@ npm test
 npm run check
 ```
 
-`npm run check` 需要 Python 3。仅修改代码时需要安装构建依赖；首次安装需要网络。已打包版本使用本地字体、脚本、PDF worker、CMaps 和字体资源。
+`npm run check` 需要 Python 3。首次安装构建依赖需要网络。已打包版本使用本地字体、脚本、PDF worker、CMaps 和字体资源。
 
 | 路径 | 职责 |
 | --- | --- |
@@ -105,11 +102,11 @@ npm run check
 | `src/plans/graph.js` | SVG 关联图、拖动缩放与月历日期 |
 | `src/plans/app.js` | 页面交互、自动保存、导入与视图 |
 | `src/discover/` | 文献来源规则、页面、配置、筛选、获取队列与无凭据方案 |
-| `dist/discover.css` | 文献发现日夜与窄屏布局 |
+| `public/discover.css` | 文献发现日夜与窄屏布局 |
 | `src/navigation.js` | 五个入口及唯一的侧栏 SVG 图标注册表 |
 | `src/sidebar.js` | 空白区展开收起、跨页状态、主题与移动导航 |
 | `scripts/sidebar.mjs` | 所有功能页共用的侧栏结构与首次绘制状态 |
-| `dist/sidebar.css` | 共用侧栏几何、主题、方向光标与历史滚动 |
+| `public/sidebar.css` | 共用侧栏几何、主题、方向光标与历史滚动 |
 | `src/suite.js` | 通用页面图标和模块初始化 |
 | `scripts/pages.mjs` | 页面结构和设计画廊生成 |
 | `scripts/build.mjs` | 本地打包、解析器资源与许可证 |
@@ -117,7 +114,7 @@ npm run check
 | `dist/` | 完整部署文件 |
 | `qa/` | 编辑器、格式、数据与既有页面回归验证 |
 
-登录页面、交互与校验源码位于 `src/auth/`，首页交互源码为 `src/home/app.js`，工作空间菜单操作样式位于 `src/account.css`，构建统一生成对应 `dist` 文件。`dist/suite.css` 与 `dist/plans.css` 等既有样式仍由构建保留；计划 HTML 与 `generated/` 由源码生成。
+登录页面、交互与校验源码位于 `src/auth/`，首页交互源码为 `src/home/app.js`，工作空间菜单操作样式位于 `src/account.css`，构建统一生成对应 `dist` 文件。公共样式和静态资源来自 `public/`，首页模板位于 `src/home/home.html`。
 
 ## 保留的登录与智能体接口
 

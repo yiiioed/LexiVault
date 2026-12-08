@@ -1,32 +1,24 @@
 # LexiVault 启动与试用
 
-这份源码包含已经打包的 `dist/`。研究计划可以在当前浏览器中编辑、导入、保存和备份；登录注册页沿用已定稿版本。本文依据本轮实施方案与源码编写，最终验证状态见交付 README。
-
 ## 1. 启动
 
-安装 **Node.js 22 或以上版本**。解压源码后，在含有 `package.json` 的项目根目录打开终端，运行：
+从 GitHub 获取源码后，请先安装 Node.js 和 Python 3.12，版本要求和邮件配置见 [项目 README](../../README.md)。在仓库根目录的 PowerShell 中执行以下命令。
 
-```bash
-npm start
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend run build
+python -m venv backend/.venv
+backend\.venv\Scripts\python -m pip install -r backend/requirements-lock.txt
+backend\.venv\Scripts\python -m backend
 ```
 
-仅体验交付的打包版本，无需先运行 `npm install`，也不需要安装 Neo4j 或配置模型。
+构建会自动生成 `frontend/dist/`。以后启动只需执行最后一条命令，前端源码有变化时请重新构建。打开登录页后选择工作空间，按 `Ctrl+C` 停止服务。
 
 - 工作空间：<http://127.0.0.1:8000/home.html>
 - 文献发现与来源配置：<http://127.0.0.1:8000/discover.html>
 - 直接进入研究计划：<http://127.0.0.1:8000/plans.html>
 - 五个功能的日间／夜间设计：<http://127.0.0.1:8000/designs.html>
 - 登录注册：<http://127.0.0.1:8000/index.html>
-
-按 `Ctrl+C` 停止服务。真实账号接口尚未接入，本地试用直接访问工作空间即可。
-
-也可以使用 Python，在项目根目录运行：
-
-```bash
-python -m http.server 8000 --directory dist
-```
-
-随后仍使用上面的 `127.0.0.1:8000` 地址。部分系统需将 `python` 改为 `python3`。请通过 HTTP 访问，避免直接双击 HTML 导致数据库、模块或 PDF 解析受限。
 
 ## 2. 先体验一份计划
 
@@ -93,7 +85,7 @@ python -m http.server 8000 --directory dist
 
 ## 8. 修改源码与检查
 
-仅运行打包版本无需执行此节。要修改源码时，在项目根目录依次运行：
+要运行前端回归测试，在 `frontend` 目录中执行以下命令。
 
 ```bash
 npm ci
@@ -102,12 +94,12 @@ npm run build
 npm test
 ```
 
-首次安装需要网络。计划模块源码位于 `src/plans/`；构建更新 `dist/`，再运行 `npm start` 预览。静态资源检查可执行 `npm run check`，需要 Python 3。
+首次安装需要网络。构建会更新 `dist/`。静态资源检查可执行 `npm run check`，需要 Python 3。
 
 验证状态：本文依据当前源码与恢复的实施决策编写，功能、格式、数据与回归测试已完成；具体结果见 [TEST-REPORT.md](TEST-REPORT.md)，完整浏览器视觉验收尚未进行。
 # 本地文献阅读更新
 
 文献阅读现在需要本地后端。在项目根目录运行 `backend\.venv\Scripts\python -m backend`，打开 <http://127.0.0.1:8000/reader.html>。点击“打开本地目录”选择工作空间，导入 PDF 后即可阅读并编辑本地 Markdown 笔记。Windows 默认新建目录位于 `%LOCALAPPDATA%\LexiVault\workspaces`，页面显示实际路径。
 
-遇到笔记冲突先保存草稿副本；历史快照不代替完整备份。详细安装、接口、文件规则与限制见项目的 `backend/README.md`。下方为其他前端原型功能的原试用说明。
+遇到笔记冲突先保存草稿副本；历史快照不代替完整备份。详细安装、接口、文件规则与限制见项目根目录 README。下方为其他前端原型功能的原试用说明。
 
