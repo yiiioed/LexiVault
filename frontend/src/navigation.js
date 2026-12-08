@@ -3,8 +3,7 @@ const FEATURES = [
   ["discover", "文献发现", "discover.html", "search"],
   ["reader", "文献阅读", "reader.html", "read"],
   ["plans", "研究计划", "plans.html", "plan"],
-  ["graph", "主题图谱", "graph.html", "graph"],
-  ["knowledge", "知识库管理", "knowledge.html", "stack"]
+  ["graph", "主题图谱", "graph.html", "graph"]
 ];
 const SIDEBAR_ICONS = {
   chat: '<path d="M21.5 11.4a9.3 9.3 0 0 1-9.7 8.9 10.8 10.8 0 0 1-4.3-.9L2 22l1.7-5.6a8.2 8.2 0 0 1-1.5-5 9.7 9.7 0 0 1 19.3 0Z"/>',

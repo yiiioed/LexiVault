@@ -7,7 +7,9 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const bundle = await build({ entryPoints: [path.join(root, 'src/reader/app.js')], bundle: true, write: false, format: 'iife',
+const bundle = await build({ stdin: { resolveDir:root, contents:`import './src/reader/app.js';
+    import { EditorView } from '@codemirror/view';
+    window.noteView = () => EditorView.findFromDOM(document.querySelector('#reader-note-live .cm-content'));` }, bundle: true, write: false, format: 'iife',
   define: { 'import.meta.url': JSON.stringify('http://localhost/generated/reader.js'),__PDFJS_WORKER_URL__:JSON.stringify('/vendor/pdf.worker.test.js') },
   plugins: [{ name: 'pdf-fixture', setup(builder) {
     builder.onResolve({ filter: /^pdfjs-dist/ }, () => ({ path: 'pdf-fixture', namespace: 'fixture' }));
@@ -24,20 +26,27 @@ async function until(predicate) {
   assert.fail('Reader did not reach expected state');
 }
 
-async function fixture(t,{nested=false,libraryCollapsed=false,createFailures=[],trashFailure=false,saveFailure=false}={}) {
-  const dom = new JSDOM(fs.readFileSync(path.join(root, 'dist/reader.html'), 'utf8'), { url: 'http://localhost/reader.html', runScripts: 'outside-only', pretendToBeVisual: true });
+async function fixture(t,{nested=false,libraryCollapsed=false,notesCollapsed=false,createFailures=[],trashFailure=false,saveFailure=false,url='http://localhost/reader.html',openFirst=true}={}) {
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'dist/reader.html'), 'utf8'), { url, runScripts: 'outside-only', pretendToBeVisual: true });
   const { window: w } = dom, d = w.document;
   const docs = ['a'.repeat(32), 'b'.repeat(32)].map((id, index) => ({ id, title: `论文${index + 1}`, filename: 'paper.pdf', page_count: 3, last_page: 1, sha256: 'c'.repeat(64), file_available: true, source: 'local' }));
   const notes = new Map(docs.map(doc => [doc.id, { markdown: `${doc.title}原笔记`, revision: 'r1', missing: false, path: `notes/${doc.id}.md` }]));
   const copies = [], saves = [], sockets = [], fileLoads = [], folderCreates = [], imports = [], trashed = [], restored = [];
   w.localStorage.setItem('lexivault.reader.library-collapsed', String(libraryCollapsed));
+  w.localStorage.setItem('lexivault.reader.notes-collapsed', String(notesCollapsed));
   const space={id:'workspace',name:'真实工作空间',path:'/local/workspace',...(nested?{layout:'files'}:{})};
   if(nested){docs[0].rel_path='课题/图学习/一.pdf';docs[1].rel_path='课题/综述/二.pdf';}
   const entries=[{kind:'folder',path:'课题',name:'课题'},{kind:'folder',path:'课题/图学习',name:'图学习'},{kind:'folder',path:'课题/综述',name:'综述'},...docs.map(d=>({kind:'pdf',path:d.rel_path,name:d.rel_path?.split('/').pop(),document_id:d.id}))];
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
   w.HTMLCanvasElement.prototype.getContext = () => ({});
+  w.Range.prototype.getClientRects = () => [];
+  w.Range.prototype.getBoundingClientRect = () => new w.DOMRect();
   let resizePDF;
-  w.ResizeObserver = class { constructor(callback) { resizePDF = callback; } observe() {} disconnect() {} };
+  w.ResizeObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe(element) { if (element.id === 'reader-pdf-scroll') resizePDF = this.callback; }
+    unobserve() {} disconnect() {}
+  };
   w.WebSocket = class { constructor() { sockets.push(this); } close() {} };
   w.confirm = () => true;
   w.setInterval = () => 1;
@@ -88,14 +97,27 @@ async function fixture(t,{nested=false,libraryCollapsed=false,createFailures=[],
   w.eval(bundle.outputFiles[0].text);
   t.after(() => w.close());
   await until(() => d.querySelectorAll('.reader-document').length === 2);
-  d.querySelector('.reader-document').click();
-  await until(() => !d.querySelector('#reader-note').disabled && d.querySelector('#reader-pages').textContent === '/ 3');
-  const edit = (text) => { const input = d.querySelector('#reader-note'); input.value = text; input.dispatchEvent(new w.Event('input', { bubbles: true })); };
+  if (openFirst) {
+    d.querySelector('.reader-document').click();
+    await until(() => d.querySelector('#reader-note-live .cm-content') && d.querySelector('#reader-pages').textContent === '/ 3');
+  } else await until(() => d.querySelector('#reader-connection').textContent === '本地文件已连接');
+  const noteText = () => w.noteView().state.doc.toString();
+  const edit = text => w.noteView().dispatch({ changes: { from: 0, to: w.noteView().state.doc.length, insert: text } });
   let externalVersion = 0;
   const external = (text) => { notes.set(docs[0].id, { ...notes.get(docs[0].id), markdown: text, revision: `external-${++externalVersion}` }); sockets.at(-1).onmessage({ data: JSON.stringify({ type: 'workspace_changed' }) }); };
-  return { w, d, notes, docs, copies, saves, edit, external, fileLoads, resizePDF, folderCreates, imports, entries, trashed, restored,
+  return { w, d, noteText, notes, docs, copies, saves, edit, external, fileLoads, resizePDF, folderCreates, imports, entries, trashed, restored,
     poll:()=>sockets.at(-1).onmessage({data:JSON.stringify({type:'workspace_changed'})}) };
 }
+
+test('reloading the reader opens the selected paper and its note', async t => {
+  const first = await fixture(t);
+  first.d.querySelectorAll('.reader-document')[1].click();
+  await until(() => first.noteText() === '论文2原笔记');
+  const refreshed = await fixture(t, {url: first.w.location.href, openFirst: false});
+  assert.equal(refreshed.d.querySelector('#reader-title').textContent, '论文2');
+  assert.equal(refreshed.noteText(), '论文2原笔记');
+  assert.equal(refreshed.d.querySelector('#reader-pages').textContent, '/ 3');
+});
 
 test('reader saves Markdown to the correct document and inserts versioned page references', async t => {
   const f = await fixture(t);
@@ -111,27 +133,134 @@ test('reader saves Markdown to the correct document and inserts versioned page r
 test('clean notes reload external changes; conflicting drafts stop navigation and survive as a copy', async t => {
   const f = await fixture(t);
   f.external('外部首次更新');
-  await until(() => f.d.querySelector('#reader-note').value === '外部首次更新');
+  await until(() => f.noteText() === '外部首次更新');
   f.edit('页面尚未保存的草稿');
   f.external('外部第二次更新');
   await until(() => !f.d.querySelector('#reader-conflict').hidden);
-  assert.equal(f.d.querySelector('#reader-note').value, '页面尚未保存的草稿');
+  assert.equal(f.noteText(), '页面尚未保存的草稿');
   f.d.querySelectorAll('.reader-document')[1].click();
   await new Promise(resolve => setTimeout(resolve, 25));
   assert.equal(f.d.querySelector('#reader-title').textContent, '论文1');
   assert.equal(f.saves.length, 0);
   f.d.querySelector('#reader-keep-copy').click();
-  await until(() => f.copies.length && f.d.querySelector('#reader-note').value === '外部第二次更新');
+  await until(() => f.copies.length && f.noteText() === '外部第二次更新');
   assert.deepEqual(f.copies, ['页面尚未保存的草稿']);
 });
 
-test('preview sanitizes external content and preserves clickable paper citations', async t => {
+test('live editing renders Markdown in place and saves the original Markdown from one editor', async t => {
+  const f = await fixture(t);
+  const q = selector => f.d.querySelector(selector);
+  const markdown = '## 方法\n\n**重要** 和 ==待验证==\n\n> 引文\n\n`==原样保留==`';
+  f.edit(markdown);
+  assert.equal(q('.reader-note-tabs, #reader-note-preview, textarea#reader-note'), null);
+  assert.equal(q('#reader-note-live .md-h2').textContent.trim(), '方法');
+  assert.equal(q('#reader-note-live .md-bold').textContent, '重要');
+  assert.equal(q('#reader-note-live .md-highlight').textContent, '待验证');
+  assert.equal(q('#reader-note-live .md-code').textContent, '==原样保留==');
+  assert.equal(f.noteText(), markdown);
+  f.w.noteView().dispatch({ selection: { anchor: 3, head: 5 } });
+  q('[data-note-format="bold"]').click();
+  q('#reader-save').click();
+  await until(() => f.saves.length);
+  assert.equal(f.saves[0].text, markdown.replace('方法', '**方法**'));
+});
+
+test('moving the caret into formatted text reveals both delimiters without changing the note', async t => {
+  const f = await fixture(t);
+  const editor = f.w.noteView(), root = f.d.querySelector('#reader-note-live');
+  const source = '## 方法\n\n**标题** 和 ==重点==\n\n结束';
+  f.edit(source);
+  editor.focus();
+  for (const [word, selector, syntax] of [
+    ['标题', 'strong', '**标题**'], ['重点', 'mark', '==重点=='], ['方法', '.md-h2', '## 方法'],
+  ]) {
+    editor.dispatch({ selection: { anchor: source.indexOf(word) + 1 } });
+    assert.equal(root.querySelector(selector).textContent, syntax);
+    editor.dispatch({ selection: { anchor: source.length } });
+    assert.equal(root.querySelector(selector).textContent, word);
+  }
+  assert.equal(f.noteText(), source);
+});
+
+test('the single editor shows highlights during typing and renders tables, tasks and code', async t => {
+  const f = await fixture(t);
+  const editor = f.w.noteView();
+  const content = '重点\n\n- [ ] 待核对\n\n| 方法 |\n| --- |\n| ==比较== |\n\n~~~txt\n==原样==\n~~~';
+  f.edit(content);
+  editor.dispatch({ selection: { anchor: 0, head: 2 } });
+  f.d.querySelector('[data-note-format="highlight"]').click();
+  const live = f.d.querySelector('#reader-note-live');
+  assert.equal(live.querySelector('.cm-line mark').textContent, '重点');
+  assert.equal(live.querySelector('tbody mark').textContent, '比较');
+  assert.equal(live.querySelector('pre code').textContent.trim(), '==原样==');
+  live.querySelector('input[type="checkbox"]').click();
+  assert.match(f.noteText(), /- \[x\] 待核对/);
+  assert.ok(f.noteText().startsWith('==重点=='));
+});
+
+test('the editor treats unsafe HTML as text and preserves clickable paper citations', async t => {
   const f = await fixture(t);
   f.edit('<script>alert(1)</script><img src="https://example.invalid/tracker"><a href="javascript:alert(1)">bad</a>\n\n[页码](paper://' + f.docs[0].id + '?revision=' + f.docs[0].sha256 + '&page=2)');
-  f.d.querySelector('#reader-preview-tab').click();
-  const preview = f.d.querySelector('#reader-note-preview');
-  assert.equal(preview.querySelectorAll('script,img,[href^="javascript:"]').length, 0);
+  const preview = f.d.querySelector('#reader-note-live');
+  assert.equal(preview.querySelectorAll('script,img[src],[href^="javascript:"]').length, 0);
   assert.match(preview.querySelector('a[href^="paper:"]').href, /page=2/);
+});
+
+test('a confirmed PDF selection is saved with a numbered link that restores the same text after zoom', async t => {
+  const { w, d, saves, docs, external } = await fixture(t, {notesCollapsed:true});
+  const scroller = d.querySelector('#reader-pdf-scroll');
+  const page = d.querySelector('#reader-pdf-page');
+  const canvas = d.querySelector('#reader-canvas');
+  const layer = d.querySelector('#reader-text-layer');
+  const button = d.querySelector('#reader-add-annotation');
+  const editor = w.noteView();
+  const markers = d.querySelector('#reader-annotation-highlight');
+  Object.defineProperties(scroller, { clientWidth: { value: 500 }, clientHeight: { value: 300 } });
+  scroller.getBoundingClientRect = () => new w.DOMRect(100, 30, 500, 300);
+  page.getBoundingClientRect = () => new w.DOMRect(100 - scroller.scrollLeft, 30 - scroller.scrollTop, parseFloat(canvas.style.width), parseFloat(canvas.style.height));
+  w.Range.prototype.getClientRects = function () {
+    const bounds = page.getBoundingClientRect();
+    const line = this.startContainer.parentElement.dataset.line === 'second' ? 0.71 : 0.62;
+    return [new w.DOMRect(bounds.left + 0.2 * bounds.width, bounds.top + line * bounds.height, 0.08 * bounds.width, 0.02 * bounds.height)];
+  };
+  d.querySelector('#reader-next').click();
+  await until(() => d.querySelector('#reader-page').value === '2');
+  scroller.scrollTop = 420;
+  layer.innerHTML = '<span>分子</span><span data-line="second">分子</span>';
+  const second = layer.lastElementChild.firstChild;
+  w.getSelection().setBaseAndExtent(second, 0, second, 1);
+  await until(() => !button.hidden);
+  assert.equal(editor.state.doc.toString(), '论文1原笔记');
+  button.click();
+  assert.equal(d.querySelector('#reader-notes').inert, false);
+  assert.equal(d.activeElement, d.querySelector('#reader-note-live .cm-content'));
+  assert.equal(editor.state.selection.main.head, editor.state.doc.length);
+  assert.match(editor.state.doc.toString(), /\[1 · 第 2 页\]\(paper:\/\/a{32}\?revision=c{64}&page=2&selection=2000,7100,2800,7300\)\n\n> 分\n\n$/);
+  editor.dispatch(editor.state.replaceSelection('复现实验时核对'));
+  await until(() => saves.length === 1);
+  const saved = saves[0].text;
+  external(saved);
+  await until(() => d.querySelector('#reader-note-status').textContent === '已更新外部修改');
+  d.querySelector('#reader-prev').click();
+  await until(() => d.querySelector('#reader-page').value === '1');
+  d.querySelector('#reader-zoom-in').click();
+  await until(() => d.querySelector('#reader-zoom').textContent === '115%');
+  const editLink = d.querySelector('#reader-note-live a');
+  assert.equal(editLink.textContent, '[1] · 第 2 页');
+  editLink.click();
+  await until(() => markers.childElementCount === 1);
+  assert.equal(d.querySelector('#reader-page').value, '2');
+  assert.equal(markers.firstElementChild.style.top, '71%');
+  assert.ok(scroller.scrollTop > 400);
+  const preview = d.querySelector('#reader-note-live');
+  assert.equal(preview.querySelector('a').textContent, '[1] · 第 2 页');
+  assert.match(preview.textContent, /复现实验时核对/);
+  docs[0].sha256 = 'e'.repeat(64);
+  d.querySelector('#reader-refresh').click();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  preview.querySelector('a').click();
+  await until(() => d.querySelector('#reader-alert').textContent.includes('版本或原文位置已不可用'));
+  assert.match(preview.textContent, /复现实验时核对/);
 });
 
 
@@ -153,12 +282,12 @@ test('nested filesystem folders open papers and keep their expansion on file ref
 test('history remains usable after moving note settings out of the reading panes',async t=>{
  const f=await fixture(t);f.d.querySelector('#reader-history').click();await until(()=>f.d.querySelector('#reader-history-dialog').open);assert.equal(f.d.querySelectorAll('.reader-history-item').length,1);
  f.d.querySelector('.reader-history-item').click();await until(()=>!f.d.querySelector('#reader-history-use').disabled);assert.equal(f.d.querySelector('#reader-history-text').value,'历史中的正文');
- f.d.querySelector('#reader-history-use').click();assert.equal(f.d.querySelector('#reader-note').value,'历史中的正文');
+ f.d.querySelector('#reader-history-use').click();assert.equal(f.noteText(),'历史中的正文');
 });
 
 test('paper, directory and note pane controls preserve the current draft',async t=>{
  const f=await fixture(t);f.edit('切换面板仍保留的笔记');
- for(const pane of ['list','paper','note']){f.d.querySelector(`[data-reader-pane="${pane}"]`).click();assert.equal(f.d.querySelector('.reading-workspace').dataset.pane,pane);assert.equal(f.d.querySelector('#reader-note').value,'切换面板仍保留的笔记');}
+ for(const pane of ['list','paper','note']){f.d.querySelector(`[data-reader-pane="${pane}"]`).click();assert.equal(f.d.querySelector('.reading-workspace').dataset.pane,pane);assert.equal(f.noteText(),'切换面板仍保留的笔记');}
 });
 
 test('PDF import options stay in a dialog instead of occupying the paper directory',async t=>{
@@ -185,11 +314,45 @@ test('directory toggle preserves the paper, page, folder expansion and note draf
   toggle.click();
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
   assert.equal(library.inert, false);
-  assert.equal(f.d.querySelector('#reader-note').value, '收起目录时保留的草稿');
+  assert.equal(f.noteText(), '收起目录时保留的草稿');
   assert.equal(f.d.querySelector('#reader-page').value, '2');
   assert.equal(f.d.querySelector('#reader-canvas'), canvas);
   assert.equal(folder.open, true);
   assert.equal(f.fileLoads.length, 1);
+});
+
+test('notes toggle replaces the PDF download and works independently of the directory', async t => {
+  const f = await fixture(t);
+  const left = f.d.querySelector('#reader-library-toggle');
+  const right = f.d.querySelector('#reader-notes-toggle');
+  const notes = f.d.querySelector('#reader-notes');
+  assert.equal(f.d.querySelector('#reader-download'), null);
+  assert.equal(right.closest('.reader-paper-heading').lastElementChild, right);
+  f.edit('折叠时的草稿');
+  right.click();
+  assert.equal(notes.inert, true);
+  assert.equal(right.title, '展开阅读笔记');
+  assert.equal(left.getAttribute('aria-expanded'), 'true');
+  assert.equal(f.w.localStorage.getItem('lexivault.reader.notes-collapsed'), 'true');
+  left.click();
+  right.click();
+  assert.equal(left.getAttribute('aria-expanded'), 'false');
+  assert.equal(notes.inert, false);
+  assert.equal(f.noteText(), '折叠时的草稿');
+  assert.equal(f.fileLoads.length, 1);
+});
+
+test('mobile note tab remains accessible with both desktop panels hidden', async t => {
+  const f = await fixture(t, {libraryCollapsed:true, notesCollapsed:true});
+  const notes = f.d.querySelector('#reader-notes');
+  assert.equal(notes.inert, true);
+  f.w.innerWidth = 700;
+  f.w.dispatchEvent(new f.w.Event('resize'));
+  f.d.querySelector('[data-reader-pane="note"]').click();
+  assert.equal(notes.inert, false);
+  f.w.innerWidth = 1280;
+  f.w.dispatchEvent(new f.w.Event('resize'));
+  assert.equal(notes.inert, true);
 });
 
 test('saved directory preference does not block the mobile directory tab', async t => {
@@ -239,7 +402,7 @@ test('creating a subfolder selects it for PDF import and preserves the current n
   const folder = f.d.querySelector('[data-folder-path="课题/图学习/待读论文"]');
   assert.equal(folder.open, true);
   assert.ok(folder.querySelector('summary').classList.contains('is-selected'));
-  assert.equal(f.d.querySelector('#reader-note').value, '创建文件夹时仍保留的笔记');
+  assert.equal(f.noteText(), '创建文件夹时仍保留的笔记');
   f.d.querySelector('#reader-import-open').click();
   assert.equal(f.d.querySelector('#reader-import-folder').value, '课题/图学习/待读论文');
   const input=f.d.querySelector('#reader-files');
@@ -338,7 +501,7 @@ test('folder deletion uses the system bin, preserves notes and recognizes extern
   assert.equal(f.saves[0].text,'删除目录前保存的笔记');
   assert.equal(f.trashed[0].path,'课题/图学习');
   assert.equal(f.d.querySelector('#reader-title').textContent,'选择一篇论文');
-  assert.equal(f.d.querySelector('#reader-note').disabled,true);
+  assert.equal(f.d.querySelector('#reader-note-live .cm-content'),null);
   assert.equal(f.d.querySelector('#reader-undo-trash'),null);
   assert.equal(f.d.querySelector('#reader-trash-feedback'),null);
   assert.match(f.d.querySelector('#reader-delete-status').textContent,/电脑系统回收站/);
@@ -359,7 +522,7 @@ test('a PDF trash button deletes only that PDF and does not open it or close a d
   await until(()=>f.trashed.length===1&&!f.d.querySelector('#reader-delete-dialog').open);
   assert.equal(f.trashed[0].path,'课题/综述/二.pdf');
   assert.equal(f.d.querySelector('#reader-title').textContent,'论文1');
-  assert.equal(f.d.querySelector('#reader-note').value,'论文1原笔记');
+  assert.equal(f.noteText(),'论文1原笔记');
   assert.equal(f.fileLoads.length,1);
 });
 
@@ -381,7 +544,7 @@ test('a failed note save blocks deleting the active paper or its directory', asy
   f.d.querySelector('[data-folder-path="课题/图学习"] .reader-entry-delete').click();
   f.d.querySelector('#reader-delete-confirm').click();
   await until(()=>!f.d.querySelector('#reader-delete-confirm').disabled);
-  assert.equal(f.trashed.length,0);assert.equal(f.d.querySelector('#reader-note').value,'不能丢失的未保存笔记');
+  assert.equal(f.trashed.length,0);assert.equal(f.noteText(),'不能丢失的未保存笔记');
   assert.ok(f.d.querySelector('[data-folder-path="课题/图学习"]'));
 });
 
@@ -395,4 +558,65 @@ test('clicking the same paper after a worker failure retries loading and saves t
   await until(()=>f.d.querySelector('#reader-pages').textContent==='/ 3');
   assert.equal(f.fileLoads.length,3);assert.equal(f.d.querySelector('#reader-title').textContent,'论文2');
   assert.equal(f.notes.get(f.docs[1].id).markdown,'加载失败后仍需保留的笔记');
+});
+
+test('PDF excerpts display literal punctuation and preserve escaped source and real backslashes', async t => {
+  const f = await fixture(t);
+  const { annotationQuote } = await import('../src/reader/annotations.js');
+  const text = 'Graph-based (2026). [3] \\alpha *x* ==y== [[原文]] & a_b <b>';
+  const source = annotationQuote(text);
+  f.edit(source);
+  const el = f.d.querySelector('#reader-note-live .md-quote');
+  assert.equal(el.textContent, text);
+  assert.equal(el.querySelector('a, mark, em'), null);
+  assert.equal(f.noteText(), source);
+});
+
+test('wiki links distinguish matching names and route to the associated PDF after saving', async t => {
+  const f = await fixture(t, { nested: true });
+  f.entries.push({kind:'markdown',path:'甲.md'}, {kind:'markdown',path:'课题/甲.md',reading_document_id:f.docs[1].id});
+  f.poll();
+  f.edit('[[甲]] [[课题/甲|第二篇]] [[不存在]] '+String.fromCharCode(96)+'[[代码]]'+String.fromCharCode(96));
+  const links = () => f.d.querySelectorAll('[data-reader-wiki]');
+  await until(() => links().length === 3 && !links()[1].classList.contains('is-unresolved'));
+  assert.equal(links()[1].textContent, '第二篇');
+  assert.ok(links()[0].classList.contains('is-unresolved'));
+  assert.ok(links()[2].classList.contains('is-unresolved'));
+  links()[1].click();
+  await until(() => f.noteText() === '论文2原笔记');
+  assert.match(f.saves[0].text, /\[\[课题\/甲\|第二篇\]\]/);
+});
+
+test('wiki autocomplete includes the root and nested notes and replaces closing brackets', async t => {
+  const f = await fixture(t, { nested: true });
+  f.entries.push({kind:'markdown',path:'目标.md'}, {kind:'markdown',path:'课题/目标.md'}, {kind:'markdown',path:'其它.md'});
+  f.poll();
+  await until(() => f.d.querySelectorAll('#reader-existing-note option').length === 4);
+  const view = f.w.noteView();
+  const type = text => view.dispatch({ ...view.state.replaceSelection(text), userEvent:'input.type' });
+  const press = key => view.contentDOM.dispatchEvent(new f.w.KeyboardEvent('keydown', {key,bubbles:true,cancelable:true}));
+  f.edit(']]');
+  view.focus();
+  view.dispatch({selection:{anchor:0}});
+  type('[[');
+  const items = () => f.d.querySelectorAll('.cm-tooltip-autocomplete li');
+  await until(() => items().length === 3);
+  type('目');
+  await until(() => items().length === 2);
+  press('ArrowDown');
+  press('Enter');
+  assert.equal(f.noteText(),'[[课题/目标]]');
+  view.dispatch({selection:{anchor:3}});
+  assert.equal(view.contentDOM.querySelector('[data-reader-wiki]'), null);
+  type('新');
+  await until(() => !items().length);
+});
+
+test('wiki navigation stays in the reader when a draft fails to save', async t => {
+  const f = await fixture(t, {nested:true,saveFailure:true});
+  f.edit('[[新建笔记]]');
+  f.d.querySelector('[data-reader-wiki]').click();
+  await until(() => f.d.querySelector('#reader-alert').textContent.includes('保存失败'));
+  assert.equal(f.folderCreates.length,0);
+  assert.equal(f.noteText(),'[[新建笔记]]');
 });

@@ -10,7 +10,7 @@ W,H,S=1600,1000,2
 FONT=ROOT/'assets/NotoSansSC.ttf'
 LIGHT=dict(bg='#F9F7F2',side='#EAE4DB',surface='#FFFDFA',sub='#F2EEE7',ink='#302D2E',muted='#8A817D',line='#DED7CC',accent='#744660',selected='#DFD1D8',soft='#F0E5EB',gold='#B49A70',sage='#6E846C',pale='#F0E5B9',shadow='#0000000A',paper='#FFFEFC')
 DARK=dict(bg='#242320',side='#1E1E1B',surface='#2B2926',sub='#302D29',ink='#EEE8DD',muted='#B0A69C',line='#454039',accent='#C5A4BA',selected='#44323E',soft='#382D34',gold='#C5AE83',sage='#A0B599',pale='#655B32',shadow='#00000020',paper='#302E2A')
-NAV=[('agent','科研智能体','chat'),('discover','文献发现','search'),('reader','文献阅读','book'),('plans','研究计划','note'),('graph','主题图谱','graph'),('knowledge','知识库管理','stack')]
+NAV=[('agent','科研智能体','chat'),('discover','文献发现','search'),('reader','文献阅读','book'),('plans','研究计划','note'),('graph','主题图谱','graph')]
 FONT_CACHE={}
 def font(n,weight=400):
  k=(n,weight)
@@ -266,29 +266,15 @@ def graph(c):
   c.circle(x,y,12,'surface','sage',1.5);c.icon(x-6,y-7,'file','sage',12);c.text(x-30,y+25,tt+' · 论文',10,'muted')
  c.rect(1127,801,408,125,'surface',7,'line');c.icon(1148,819,'file','accent',17);c.text(1178,821,'P6 · Molecular Graph Pre-training…',12,'ink',500);c.text(1148,853,'关键词：分子预训练 · 迁移学习',11,'muted');c.text(1148,884,'打开摘要与来源  →',11,'accent');c.text(542,917,'拖拽平移 · 滚轮缩放 · 点击节点查看关联文献',10,'muted');c.rect(1495,454,42,97,'surface',6,'line');c.text(1510,467,'+',23);c.line(1503,501,1529,501);c.text(1511,511,'−',23)
 
-def knowledge(c):
- shell(c,'knowledge')
- title(c,274,108,'YOUR RESEARCH FOUNDATION','让资料成为可追溯的知识。','在本地文件、解析结果和检索索引之间建立清晰对应；每一步都可以检查与重建。')
- c.button(1260,126,137,'添加文件夹',True,'folder',40);c.button(1410,126,140,'导入文件',False,'upload',40)
- c.text(274,238,'资料来源',14,'accent',500);c.text(381,238,'处理队列',14,'muted');c.text(490,238,'索引设置',14,'muted');c.line(274,272,1550,272);c.line(270,271,337,271,'accent',2)
- c.rect(274,305,1276,53,'sub',6,'line');c.icon(290,320,'folder','accent',21);c.text(324,324,'分子图学习',15,'ink',500);c.text(1044,325,'本地文件夹 · 手动同步',12,'muted');c.text(1390,325,'重新扫描',12,'accent')
- c.text(293,392,'来源 / 文档',11,'muted');c.text(820,392,'解析与摘要',11,'muted');c.text(1056,392,'检索索引',11,'muted');c.text(1288,392,'更新方式',11,'muted');c.line(274,423,1550,423)
- rows=[('01  入门综述','文件夹 · 可展开','摘要待生成','未建立','手动同步'),('02  图神经网络','文件夹 · 已选择','文本已解析','可检索','手动同步'),('Neural Message Passing…','PDF · 12 页 · 本地原文','文本已解析','可检索','随原文件更新'),('How Powerful are Graph Neural Networks?','PDF · 元数据已确认','摘要待核验','等待确认','随原文件更新'),('03  分子预训练','文件夹 · 可展开','等待处理','未建立','手动同步')]
- for i,(tt,meta,a,b,d) in enumerate(rows):
-  yy=451+i*85;is_doc=i in [2,3];xx=316 if is_doc else 292
-  if i==1:c.rect(274,yy-13,1276,80,'soft',3)
-  c.icon(xx,yy,'file' if is_doc else 'folder','accent' if i==1 else 'muted',20);c.text(xx+34,yy+1,tt,14,'ink',500);c.text(xx+34,yy+31,meta,10,'muted');c.text(820,yy+11,a,12,'sage' if a=='文本已解析' else 'muted');c.text(1056,yy+11,b,12,'sage' if b=='可检索' else 'muted');c.text(1288,yy+11,d,11,'muted');c.icon(1506,yy+10,'more',n=18);c.line(274,yy+66,1550,yy+66)
- c.rect(274,897,1276,62,'surface',6,'line');c.circle(297,927,4,'gold');c.text(314,913,'索引服务尚未连接',12,'ink',500);c.text(314,936,'连接解析与检索服务后，文件才会进入可引用的知识库；原始文件始终保留。',11,'muted');c.text(1392,923,'查看配置  →',12,'accent')
-
 def main():
  ROOT.mkdir(exist_ok=True,parents=True)
- pages=[('01-agent',agent),('02-discover',discover),('03-reader',reader),('04-plans',plans),('05-graph',graph),('06-knowledge',knowledge)]
+ pages=[('01-agent',agent),('02-discover',discover),('03-reader',reader),('04-plans',plans),('05-graph',graph)]
  import sys
  modes=['light'] if '--light-only' in sys.argv else ['light','dark']
  for mode in modes:
   for name,fn in pages:
    c=Canvas(mode=='dark');fn(c);c.save(f'{name}-{mode}');print(f'{name}-{mode}',flush=True)
- sheet=Image.new('RGB',(1680,2376),'#DED7CC')
+ sheet=Image.new('RGB',(1680,56+390*len(pages)),'#DED7CC')
  for i,(name,_) in enumerate(pages):
   for j,mode in enumerate(['light','dark']):
    p=ROOT/f'{name}-{mode}.png'

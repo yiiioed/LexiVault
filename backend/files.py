@@ -18,6 +18,7 @@ class FileService:
         plans=PlanStore(self.w);plans.scan()
         with self.w.db() as db:
             notes={r['rel_path']:r['id'] for r in db.execute('SELECT id,rel_path FROM plans WHERE missing=0')}
+            reading={r['id']:r['document_id'] for r in db.execute("SELECT id,document_id FROM notes WHERE kind='reading'")}
             papers={r['rel_path']:r['document_id'] for r in db.execute('SELECT rel_path,document_id FROM attachments')}
         papers.update(getattr(self.w,'_paper_paths',{}))
         entries=[]
@@ -26,6 +27,8 @@ class FileService:
             try:
                 stat=path.stat();kind='folder' if path.is_dir() else 'markdown' if path.suffix.lower()=='.md' else 'pdf' if path.suffix.lower()=='.pdf' else 'file'
                 entries.append({'path':rel,'name':path.name,'kind':kind,'size':stat.st_size if kind!='folder' else 0,'modified':stat.st_mtime_ns,'plan_id':notes.get(rel),'document_id':papers.get(rel)})
+                if kind == 'markdown' and notes.get(rel) in reading:
+                    entries[-1]['reading_document_id'] = reading[notes[rel]]
             except OSError:continue
         return {'entries':entries,'warnings':getattr(self.w,'_paper_warnings',[])+plans.discovered_errors,'root':str(self.root)}
 

@@ -1,0 +1,231 @@
+/* Optical light installation. All effects stay behind readable interface text. */
+.auth-page .brand-panel {
+  --motion-x: 0;
+  --motion-y: 0;
+  --reveal-x: 50%;
+  --reveal-y: 55%;
+  --reveal-strength: 0;
+}
+.auth-environment, .auth-optics {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.auth-environment { z-index: 0; }
+.environment-tone { position: absolute; inset: 0; transition: opacity .85s ease; }
+.environment-tone--day {
+  background: radial-gradient(ellipse at 36% 85%,#efe9df88,transparent 55%),linear-gradient(110deg,#e8e2da,#eee7df 65%,#eee8e0);
+  opacity: 1;
+}
+.environment-tone--night {
+  background: radial-gradient(ellipse at 29% 83%,#332e29 0,#2d2925 48%,#292623 100%);
+  opacity: 0;
+}
+:root[data-theme='dark'] .environment-tone--day { opacity: 0; }
+:root[data-theme='dark'] .environment-tone--night { opacity: 1; }
+.auth-window-light {
+  position: absolute;
+  inset: 10% -45% -30% -40%;
+  opacity: .9;
+  background: linear-gradient(105deg,transparent 20%,#d3b98a10 29%,#fff9e87d 42%,#f9e2b94d 47%,transparent 63%);
+  filter: blur(22px);
+  mask-image: linear-gradient(transparent,black 32%,black);
+  animation: auth-window-drift 12s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.auth-penumbra {
+  position: absolute;
+  inset: 38% -25% -16% -40%;
+  opacity: .55;
+  background: radial-gradient(ellipse at 46% 54%,#6d526e22,transparent 53%),linear-gradient(112deg,transparent 32%,#7a685c30 42%,transparent 58%);
+  filter: blur(28px);
+  animation: auth-shadow-drift 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.auth-warm-bounce {
+  position: absolute;
+  width: 82%; height: 44%; left: 14%; bottom: -11%;
+  background: radial-gradient(ellipse,#e8bd7f44,transparent 67%);
+  filter: blur(24px);
+  animation: auth-bounce-breathe 10s ease-in-out infinite alternate;
+  will-change: transform,opacity;
+}
+:root[data-theme='dark'] .auth-window-light {
+  background: linear-gradient(105deg,transparent 24%,#d5aec61c 35%,#dfb8d53d 43%,#e6c48629 48%,transparent 63%);
+  opacity: .82;
+}
+:root[data-theme='dark'] .auth-penumbra {
+  opacity: .75;
+  background: radial-gradient(ellipse at 46% 54%,#0e0c1344,transparent 53%),linear-gradient(112deg,transparent 32%,#0c0b1040 42%,transparent 58%);
+}
+:root[data-theme='dark'] .auth-warm-bounce { background: radial-gradient(ellipse,#bb936d2b,transparent 67%); }
+
+/* Dissolve the original photograph on both axes, including local-file fallback. */
+.auth-page .art-crop,
+.auth-page .brand-live-canvas {
+  mask-image: linear-gradient(90deg,transparent,black 20%,black 78%,transparent),linear-gradient(transparent,black 9%,black 91%,transparent);
+  mask-composite: intersect;
+  -webkit-mask-composite: source-in;
+  transition: opacity .65s ease;
+}
+.auth-page .brand-copy, .auth-page .brand-features { z-index: 2; }
+.auth-page .brand-copy h1 { color: var(--ink); transition: color .7s ease; }
+.auth-page .brand-copy .eyebrow, .auth-page .brand-description, .auth-page .brand-features, .auth-page .brand-features i { transition: color .7s ease,border-color .7s ease; }
+.auth-page .brand-art { transition: top .85s ease,width .85s ease; }
+.brand-art-motion {
+  position: absolute; inset: 0;
+  transform-origin: 52% 65%;
+  animation: auth-sculpture-breathe 9s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.brand-live-canvas {
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; pointer-events: none;
+  transition: opacity .6s ease;
+}
+.brand-art[data-renderer='webgl'] .brand-live-canvas { opacity: 1; }
+.brand-art[data-renderer='webgl'] .art-crop { opacity: 0 !important; }
+.brand-art[data-renderer='webgl'] .brand-art-motion { animation: none; transform: none; }
+.brand-art[data-renderer='webgl'] .material-sheen { display: none; }
+.material-sheen {
+  position: absolute; inset: 0; overflow: hidden; opacity: .48;
+  mix-blend-mode: screen; pointer-events: none;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 840 425'%3E%3Cpath fill='white' d='M218 43H300V322Q300 351 274 367Q222 354 211 328V51Q211 43 218 43ZM342 382 534 151Q544 146 559 146H624Q644 147 638 166L438 392Z'/%3E%3C/svg%3E");
+  mask-size: 100% 100%;
+}
+.material-sheen::before {
+  content: ''; position: absolute; top: -40%; bottom: -40%; left: -70%; width: 75%;
+  background: linear-gradient(90deg,transparent,#fff2d952 28%,#ffe8bbba 48%,#ecd4ea59 62%,transparent);
+  animation: auth-material-light 9s cubic-bezier(.42,0,.55,1) infinite alternate;
+  will-change: transform;
+}
+:root[data-theme='dark'] .material-sheen { opacity: .58; }
+
+/* Full-panel overlays cross the photograph boundary, joining light and space. */
+.auth-optics { z-index: 1; isolation: isolate; }
+.auth-optical-veil {
+  position: absolute; inset: 8% -45% -28% -42%;
+  opacity: .47;
+  background: conic-gradient(from 204deg at 53% 30%,transparent 0deg,#f2d5a400 27deg,#fff9eac2 34deg,#e9c99538 39deg,transparent 46deg,transparent 360deg);
+  filter: blur(18px);
+  mix-blend-mode: soft-light;
+  mask-image: radial-gradient(ellipse at 50% 56%,black 26%,transparent 71%);
+  animation: auth-veil-fold 13s cubic-bezier(.42,0,.58,1) infinite alternate;
+  will-change: transform;
+}
+.auth-optical-veil::after {
+  content: ''; position: absolute; inset: 0;
+  background: conic-gradient(from 189deg at 62% 37%,transparent 0deg,#f8efda00 25deg,#fff8e9b0 30deg,#d9b3cb48 35deg,transparent 43deg,transparent 360deg);
+  transform: rotate(12deg) scale(1.12);
+}
+:root[data-theme='dark'] .auth-optical-veil {
+  opacity: .72;
+  mix-blend-mode: screen;
+  background: conic-gradient(from 204deg at 53% 30%,transparent 0deg,#d2a6c100 27deg,#d2a6c145 34deg,#e3c79626 39deg,transparent 46deg,transparent 360deg);
+}
+:root[data-theme='dark'] .auth-optical-veil::after {
+  background: conic-gradient(from 189deg at 62% 37%,transparent 0deg,#f8efda00 25deg,#e8c5a631 30deg,#d9b3cb19 35deg,transparent 43deg,transparent 360deg);
+}
+.auth-reveal-field {
+  position: absolute; inset: 0;
+  opacity: var(--reveal-strength);
+  mask-image: radial-gradient(circle 160px at var(--reveal-x) var(--reveal-y),black 10%,#000c 46%,transparent 100%);
+  background: radial-gradient(circle 175px at var(--reveal-x) var(--reveal-y),#fff7de42,#e7c8ad1d 43%,transparent 100%);
+  mix-blend-mode: soft-light;
+}
+.auth-reveal-field::before {
+  content: ''; position: absolute;
+  left: calc(var(--reveal-x) - 124px); top: calc(var(--reveal-y) - 124px);
+  width: 248px; height: 248px;
+  border-radius: 46% 54% 51% 49% / 53% 47% 55% 45%;
+  background: conic-gradient(from 35deg,transparent 0 8%,#fffaf0e0 18%,#c6a07870 25%,transparent 34% 65%,#e9c9dfb0 72%,transparent 84%);
+  mask-image: radial-gradient(farthest-side,transparent calc(100% - 1.5px),black calc(100% - .5px));
+  filter: blur(.3px);
+}
+.auth-lens-lines {
+  position: absolute; inset: -12%;
+  background: repeating-linear-gradient(126deg,transparent 0 37px,#a580633d 38px,transparent 39px),radial-gradient(ellipse at 46% 61%,transparent 32%,#fff2d899 32.3%,transparent 32.8%,transparent 39%,#b693713a 39.2%,transparent 39.7%);
+  animation: auth-lens-flow 11s ease-in-out infinite alternate;
+}
+:root[data-theme='dark'] .auth-reveal-field {
+  mix-blend-mode: screen;
+  background: radial-gradient(circle 175px at var(--reveal-x) var(--reveal-y),#d5abc826,#ebd2ac13 43%,transparent 100%);
+}
+:root[data-theme='dark'] .auth-reveal-field::before {
+  background: conic-gradient(from 35deg,transparent 0 8%,#e5c4d570 18%,#ddc29640 25%,transparent 34% 65%,#c6a2c34d 72%,transparent 84%);
+}
+:root[data-theme='dark'] .auth-lens-lines {
+  background: repeating-linear-gradient(126deg,transparent 0 37px,#d6b09320 38px,transparent 39px),radial-gradient(ellipse at 46% 61%,transparent 32%,#efd9c233 32.3%,transparent 32.8%,transparent 39%,#d1accb16 39.2%,transparent 39.7%);
+}
+/* A wide wash softens the join to the paper form, without a visible divider. */
+.auth-page .brand-panel::after {
+  content: ''; position: absolute; z-index: 1; inset: 0 0 0 auto;
+  width: min(15%,120px); pointer-events: none;
+  background: linear-gradient(90deg,#faf8f300,#faf8f3);
+}
+:root[data-theme='dark'] .auth-page .brand-panel::after { background: linear-gradient(90deg,#24231f00,#24231f); }
+.auth-page .form-panel { isolation: isolate; }
+.auth-page .form-panel::before {
+  content: ''; position: absolute; z-index: -1; inset: 6% 60% 0 -9%; pointer-events: none;
+  background: radial-gradient(ellipse at 0 53%,#b48ca026,transparent 64%);
+  filter: blur(26px);
+  animation: auth-form-bounce 14s ease-in-out infinite alternate;
+}
+:root[data-theme='dark'] .auth-page .form-panel::before { background: radial-gradient(ellipse at 0 53%,#bb8da21b,transparent 64%); }
+.auth-page[data-motion-state='suspended'] .auth-environment *,
+.auth-page[data-motion-state='suspended'] .brand-art-motion,
+.auth-page[data-motion-state='suspended'] .material-sheen::before,
+.auth-page[data-motion-state='suspended'] .auth-optical-veil,
+.auth-page[data-motion-state='suspended'] .auth-lens-lines,
+.auth-page[data-motion-state='suspended'] .form-panel::before { animation-play-state: paused; }
+@keyframes auth-window-drift {
+  from { transform: translate3d(-12%,2%,0) rotate(-15deg); }
+  to { transform: translate3d(14%,-5%,0) rotate(-4deg); }
+}
+@keyframes auth-shadow-drift {
+  from { transform: translate3d(5%,0,0) rotate(-8deg); }
+  to { transform: translate3d(-11%,5%,0) rotate(3deg); }
+}
+@keyframes auth-bounce-breathe {
+  from { transform: translate3d(-7%,0,0) scale(.92); opacity: .48; }
+  to { transform: translate3d(8%,-4%,0) scale(1.12); opacity: .8; }
+}
+@keyframes auth-form-bounce {
+  from { transform: translate3d(0,3%,0); opacity: .4; }
+  to { transform: translate3d(2%,-4%,0); opacity: .7; }
+}
+@keyframes auth-veil-fold {
+  from { transform: translate3d(-8%,6%,0) rotate(-18deg) scale(1.1); }
+  to { transform: translate3d(9%,-4%,0) rotate(8deg) scale(1.22); }
+}
+@keyframes auth-lens-flow {
+  from { transform: translate3d(-1%,1%,0) rotate(-1deg); }
+  to { transform: translate3d(1.5%,-1%,0) rotate(2deg); }
+}
+@keyframes auth-material-light {
+  from { transform: translate3d(-25%,0,0) rotate(18deg); }
+  to { transform: translate3d(290%,0,0) rotate(18deg); }
+}
+@keyframes auth-sculpture-breathe {
+  from { transform: perspective(1400px) translate3d(calc(var(--motion-x,0) * -6px),calc(var(--motion-y,0) * -3px),0) rotateX(calc(var(--motion-y,0) * -.65deg)) rotateY(calc(var(--motion-x,0) * 1.1deg)) scale(1.003); }
+  to { transform: perspective(1400px) translate3d(calc(var(--motion-x,0) * -6px),calc(var(--motion-y,0) * -3px - 3px),0) rotateX(calc(var(--motion-y,0) * -.65deg)) rotateY(calc(var(--motion-x,0) * 1.1deg + .2deg)) scale(1.012); }
+}
+@media (max-width: 1000px) {
+  .auth-window-light, .auth-penumbra, .auth-warm-bounce { filter: blur(16px); }
+}
+@media (max-width: 700px) {
+  .auth-optics { opacity: .7; }
+  .auth-optical-veil { inset: 0 -70% -35% -30%; }
+  .auth-window-light { inset: 25% -40% -30% -30%; opacity: .6; }
+  .auth-page .brand-panel::after { display: none; }
+  .auth-page .form-panel::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-environment *, .brand-art-motion, .material-sheen::before, .auth-optical-veil, .auth-lens-lines, .auth-page .form-panel::before { animation: none !important; will-change: auto; }
+  .brand-art-motion { transform: none !important; }
+  .brand-live-canvas, .auth-reveal-field { display: none !important; }
+  :root[data-theme='light'] .brand-art[data-renderer='webgl'] .art-crop--day,
+  :root[data-theme='dark'] .brand-art[data-renderer='webgl'] .art-crop--night { opacity: 1 !important; }
+  .auth-page .brand-art, .auth-page .art-crop, .environment-tone { transition: none; }
+}

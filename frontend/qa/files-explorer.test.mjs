@@ -23,6 +23,21 @@ test('file tree creates in selected directory before opening',async()=>{
  assert.equal(body.parent,'课题');assert.equal(opened[0].path,'课题/我的计划.md');assert.equal(opened[0].plan_id,'p1');
  assert.match(document.getElementById('files').textContent,/我的工作空间/);
 });
+test('folder expansion is independent of file selection, blank space and refresh',async()=>{
+ const toggle=()=>button('展开或收起 课题');
+ button('课题').click();assert.equal(toggle().getAttribute('aria-expanded'),'false');
+ toggle().click();button('我的计划.md').click();await settle();
+ assert.equal(document.querySelector('.vault-row.is-selected').dataset.path,'课题/我的计划.md');
+ const openCount=opened.length;
+ document.querySelector('.vault-row[data-path="课题"]').click();
+ assert.equal(client.directory,'');assert.equal(document.querySelector('.vault-row.is-selected'),null);
+ assert.equal(toggle().getAttribute('aria-expanded'),'true');assert.equal(opened.length,openCount);
+ button('课题').click();toggle().click();await explorer.refresh();
+ assert.equal(client.directory,'课题');assert.equal(toggle().getAttribute('aria-expanded'),'false');
+ document.querySelector('.vault-tree').click();assert.equal(client.directory,'');
+ button('新建文件夹').click();assert.equal(document.querySelector('dialog select').value,'');
+ document.querySelector('dialog').close();
+});
 test('unsaved draft blocks filesystem writes',async()=>{
  allowed=false;const count=calls.filter(c=>c.options.method==='POST').length;button('新建文件夹').click();document.querySelector('dialog input').value='不能创建';button('创建').click();await settle();
  assert.equal(calls.filter(c=>c.options.method==='POST').length,count);assert.ok(document.querySelector('dialog').open);document.querySelector('dialog').close();allowed=true;

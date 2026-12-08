@@ -108,7 +108,7 @@ test('failed or conflicting saves retain a workspace-specific recoverable draft'
  assert.equal(recovered.state().conversations[0].messages[0].text,'保留我的草稿');
 });
 
-test('navigation keeps all six dedicated feature routes and responsive sidebar behavior',async t=>{
- const u=await setup(t);assert.deepEqual([...u.d.querySelectorAll('[data-workspace-route]')].map(n=>n.getAttribute('href')),['home.html','discover.html','reader.html','plans.html','graph.html','knowledge.html']);
+test('navigation keeps all five dedicated feature routes and responsive sidebar behavior',async t=>{
+ const u=await setup(t);assert.deepEqual([...u.d.querySelectorAll('[data-workspace-route]')].map(n=>n.getAttribute('href')),['home.html','discover.html','reader.html','plans.html','graph.html']);
  u.click('#sidebar-surface');assert.equal(u.w.LexiVaultSidebar.mode,'expanded');u.click('#sidebar-surface');assert.equal(u.w.LexiVaultSidebar.mode,'compact');
 });

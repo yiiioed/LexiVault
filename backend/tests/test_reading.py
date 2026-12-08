@@ -9,6 +9,7 @@ from pypdf import PdfWriter
 
 from backend.app import create_app
 from backend.storage import NOTE_HEADER, Registry, StoreError, Workspace, within
+from backend.tests.auth_helpers import sign_in
 
 
 def pdf_bytes(pages=2):
@@ -26,6 +27,7 @@ def session(tmp_path):
     with TestClient(app) as client:
         token = client.get("/api/session").json()["token"]
         client.headers["x-lexivault-token"] = token
+        sign_in(client)
         workspace = client.post("/api/workspaces", json={"name": "中文课题"}).json()
         base = f"/api/workspaces/{workspace['id']}"
         yield client, base, app, workspace
@@ -180,3 +182,23 @@ def test_file_watch_notifies_external_changes(session):
         message = socket.receive_json()
         assert message["type"] == "workspace_changed"
         assert client.get(note_url).json()["markdown"] == "从其他编辑器写入"
+
+def test_reading_links_survive_restart_and_lossy_plan_save(session):
+    from backend.plans import PlanStore
+    from backend.files import FileService
+    client, base, app, info = session
+    paper = upload(client, base)
+    url = f"paper://{paper['id']}?revision={paper['sha256']}&page=2&selection=1,2,3,4"
+    markdown = f"[1 · 第 2 页]({url})\n\n> A\\-B\n\n[[组会]]"
+    workspace = app.state.registry.get(info['id'])
+    saved = workspace.save_note(paper['id'], markdown, 'uncreated')
+    restarted = Workspace(workspace.root)
+    entry = next(e for e in FileService(restarted).tree()['entries'] if e['kind'] == 'markdown')
+    assert entry['reading_document_id'] == paper['id']
+    store = PlanStore(restarted)
+    plan = next(p for p in store.all() if p['id'] == saved['id'])
+    with pytest.raises(StoreError, match='批注链接'):
+        store.save_batch([dict(plan=plan, expected_revision=plan['revision'], markdown='1 · 第 2 页')], [])
+    assert restarted.note(paper['id'])['markdown'] == markdown
+    store.save_batch([dict(plan=plan, expected_revision=plan['revision'], markdown=markdown + '\n补充')], [])
+    assert restarted.note(paper['id'])['markdown'] == markdown + '\n补充'

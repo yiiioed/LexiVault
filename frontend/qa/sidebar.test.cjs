@@ -15,17 +15,17 @@ function setup(t,page='home',{saved={},width=1500,blocked=false,again=false}={})
  w.eval(code);if(again)w.eval(code);
  t.after(()=>w.close());return {w,d,dom,q:s=>d.querySelector(s),click:s=>d.querySelector(s).click(),api:w.LexiVaultSidebar};
 }
-test('all six routes retain identical canonical SVGs, order, row spacing and icon column',t=>{
+test('all five routes retain identical canonical SVGs, order, row spacing and icon column',t=>{
  let reference;
- for(const route of ['home','discover','reader','plans','graph','knowledge']){
+ for(const route of ['home','discover','reader','plans','graph']){
   const ui=setup(t,route),links=[...ui.d.querySelectorAll('.lv-nav-link')];
-  assert.equal(links.length,6);assert.equal(ui.q('#collapse-sidebar'),null);
+  assert.equal(links.length,5);assert.equal(ui.q('#collapse-sidebar'),null);
   const geometry=links.map(link=>({id:link.dataset.feature,svg:link.querySelector('svg').outerHTML,height:ui.w.getComputedStyle(link).height,columns:ui.w.getComputedStyle(link).gridTemplateColumns}));
   const allIcons=[...ui.d.querySelectorAll('#sidebar svg')].map(svg=>({svg:svg.outerHTML,width:ui.w.getComputedStyle(svg).width,height:ui.w.getComputedStyle(svg).height}));
   const result={geometry,allIcons,gap:ui.w.getComputedStyle(ui.q('.lv-navigation')).gap};
   if(reference)assert.deepEqual(result,reference);else reference=result;
   assert.equal(ui.q('.lv-nav-link.is-active').dataset.feature,route==='home'?'assistant':route);
-  assert.equal(ui.q('.lv-nav-link[data-feature=knowledge] svg').innerHTML,'<path d="M3 3h18v4H3Zm0 7h18v4H3Zm0 7h18v4H3Z"></path>');
+  assert.equal(ui.q('.lv-nav-link[href="knowledge.html"]'),null);
   assert.equal(ui.q('.lv-nav-link[data-feature=reader] svg ellipse').getAttribute('rx'),'8');
  }
 });
@@ -37,7 +37,7 @@ test('the whole blank column expands and collapses without moving the icon grid'
  ui.click('#sidebar');assert.equal(ui.api.mode,'expanded');
 });
 test('navigation, appearance and account controls keep their own action instead of collapsing the column',t=>{
- const ui=setup(t,'knowledge',{saved:{[modeKey]:'expanded'}});let route;
+ const ui=setup(t,'graph',{saved:{[modeKey]:'expanded'}});let route;
  ui.d.addEventListener('lexivault:navigate',e=>{route=e.detail;e.preventDefault();});
  ui.click('[data-feature=reader]');assert.equal(route.href,'reader.html');assert.equal(ui.api.mode,'expanded');
  ui.click('#theme-dark');assert.equal(ui.d.documentElement.dataset.theme,'dark');assert.equal(ui.api.mode,'expanded');
@@ -45,7 +45,7 @@ test('navigation, appearance and account controls keep their own action instead 
  ui.click('#workspace-selector');assert.equal(ui.q('#workspace-menu').hidden,false);assert.equal(ui.api.mode,'expanded');
 });
 test('theme control adapts to sidebar width while preserving selection, compact toggle and persisted theme',t=>{
- const ui=setup(t,'knowledge',{saved:{'lexivault.theme':'dark'}}),style=s=>ui.w.getComputedStyle(ui.q(s));
+ const ui=setup(t,'graph',{saved:{'lexivault.theme':'dark'}}),style=s=>ui.w.getComputedStyle(ui.q(s));
  assert.equal(style('#theme-compact').display,'grid');assert.equal(style('.lv-theme-switch').display,'none');
  assert.equal(style('.lv-theme-sun').display,'none');assert.equal(style('.lv-theme-moon').display,'block');
  assert.equal(ui.q('#theme-compact').getAttribute('aria-checked'),'true');assert.equal(ui.q('#theme-compact').title,'切换到日间模式');

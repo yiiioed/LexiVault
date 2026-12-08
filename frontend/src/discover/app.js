@@ -2,13 +2,15 @@ import { initSuite, icon } from '../suite.js';
 import { PROVIDERS, EXAMPLE_PAPERS, TYPE_LABELS } from './catalog.js';
 import { STORAGE_KEY, PAGE_SIZES, initialState, restoreState, restoreDraft, serializableState, visibleFields, configurationIssues, validatePath, resultsFor, paginateResults, queueSources, buildDraft } from './model.js';
 import { createYearFilter } from './year-range.js';
+import { initLiveDiscovery } from './live.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
 export function initDiscovery() {
   if (document.body.dataset.feature !== 'discover') return null;
   initSuite();
-  const storageKey = STORAGE_KEY + '.' + (window.LexiVaultSpace?.current?.id || 'unselected');
+  if (window.LexiVaultSpace?.available) return initLiveDiscovery(window.LexiVaultSpace);
+  const storageKey = STORAGE_KEY + '.' + (window.LexiVaultSpace?.userId ? window.LexiVaultSpace.userId+'.' : '') + (window.LexiVaultSpace?.current?.id || 'unselected');
   const draftKey = storageKey + '.draft';
   const d = document, w = window, q = s => d.querySelector(s), all = s => [...d.querySelectorAll(s)];
   const abort = new w.AbortController(), on = (el, type, fn) => el?.addEventListener(type, fn, { signal: abort.signal });
@@ -273,7 +275,7 @@ export function initDiscovery() {
     const vault=q('#destination-vault');for(const option of [...vault.options])if(option.value!=='current')option.remove();
     q('.d-folder-options').hidden=true;realFolder=d.createElement('select');realFolder.id='destination-real-folder';const label=d.createElement('label');label.htmlFor=realFolder.id;label.textContent='工作空间目录';q('.d-folder-options').after(label,realFolder);on(realFolder,'change',destinationPreview);
     state.download.path=realSpace.path;state.download.layout='flat';q('#download-path').readOnly=true;q('#download-layout').value='flat';q('#download-layout').disabled=true;
-    const help=d.createElement('p');help.textContent='下载到当前工作空间，在入库位置中选择已有文件夹。新文件夹可在知识库管理中创建。';q('#download-path').after(help);
+    const help=d.createElement('p');help.textContent='下载到当前工作空间，在入库位置中选择已有文件夹。新文件夹可在文献阅读左侧目录中创建。';q('#download-path').after(help);
   }
   reflectFilters(); renderResults(); renderQueue(); renderDraft(); updateSourceFields();
   return { snapshot: () => serializableState(state), get lastDraft() { return lastDraft ? JSON.parse(JSON.stringify(lastDraft)) : null; }, destroy() { abort.abort(); w.clearTimeout(toastTimer); credentials = defaultCredentials(); all('[data-credential-source]').forEach(input => { input.value = ''; }); } };

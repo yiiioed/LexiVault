@@ -3,6 +3,8 @@ import json
 import re
 import time
 import uuid
+from collections import Counter
+from markdown_it import MarkdownIt
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -11,6 +13,15 @@ from .storage import StoreError, atomic_write, digest, within
 MAX_TEXT = 8 * 1024 * 1024
 ID = re.compile(r'^[\w-]{1,160}$', re.ASCII)
 HEADER = re.compile(r'\A\ufeff?---\r?\n([\s\S]{0,16384}?)\r?\n---(?:\r?\n|$)')
+
+
+def paper_links(markdown):
+    return Counter(
+        token.attrGet('href')
+        for block in MarkdownIt('commonmark').parse(markdown)
+        for token in block.children or []
+        if token.type == 'link_open' and (token.attrGet('href') or '').startswith('paper://')
+    )
 
 
 def now():
@@ -281,6 +292,11 @@ class PlanStore:
                         prefix=f"---\nlexivault_plan: {p['id']}\n---\n"
                         if olddata:
                             oldtext=olddata.decode('utf-8-sig'); header=HEADER.match(oldtext)
+                            # Only the reader can intentionally remove a reading-note citation.
+                            if ('paper://' in oldtext and db.execute(
+                                    "SELECT 1 FROM notes WHERE id=? AND kind='reading'", (p['id'],)
+                            ).fetchone() and paper_links(oldtext[header.end():] if header else oldtext) - paper_links(entry['markdown'])):
+                                raise StoreError('保存会丢失论文批注链接，已保留原文件。请在文献阅读中编辑这份笔记。', 409)
                             if header:
                                 prefix=header.group(0)
                                 if not re.search(r'^lexivault_plan:',header.group(1),re.M):prefix=prefix.replace('---',f"---\nlexivault_plan: {p['id']}",1)

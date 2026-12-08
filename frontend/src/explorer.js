@@ -1,6 +1,9 @@
 import {icon} from './suite.js';
 export function mountExplorer(container,{client,space,onOpen=()=>{},onChange=()=>{},beforeChange=async()=>true}={}){
   let entries=[],selected=client.directory || '',closed=false,refreshing=false,filter='',serial=0;
+  let selectedPath=selected;
+  const expanded=new Set(),searchCollapsed=new Set();
+  for(let path=selected;path;path=path.split('/').slice(0,-1).join('/'))expanded.add(path);
   const root=document.createElement('section');root.className='vault-explorer';container.append(root);
   const toolbar=document.createElement('div');toolbar.className='vault-tools';
   const tree=document.createElement('div');tree.className='vault-tree';tree.setAttribute('role','tree');tree.setAttribute('aria-label','工作空间文件树');
@@ -10,7 +13,17 @@ export function mountExplorer(container,{client,space,onOpen=()=>{},onChange=()=
   const picker=document.createElement('input');picker.type='file';picker.multiple=true;picker.hidden=true;
   function button(label,glyph,fn){const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);if(glyph)b.innerHTML=icon(glyph);else b.textContent=label;b.addEventListener('click',()=>Promise.resolve(fn()).catch(error=>message(error.message,true)));return b;}
   function message(text,error=false){feedback.textContent=text;feedback.classList.toggle('is-error',error);}
-  function select(path){selected=path;client.directory=path;location.textContent='保存位置：'+(path || '工作空间根目录');render();}
+  function select(directory,path=directory){
+    selected=directory;selectedPath=path;client.directory=directory;
+    location.textContent='保存位置：'+(directory || '工作空间根目录');
+    for(const row of tree.querySelectorAll('.vault-row'))row.classList.toggle('is-selected',row.dataset.path===path);
+  }
+  const pane=container.closest('.plan-list-pane') || container;
+  function clearOnBlank(event){
+    if(event.target.closest('button,a,input,select,label,summary,[role="button"],.plan-list-item'))return;
+    if(selectedPath || selected)select('');
+  }
+  pane.addEventListener('click',clearOnBlank);
   async function mutation(fn){if(!await beforeChange())return;await fn();serial++;await refresh();await onChange();}
   function show(title,build){dialog.replaceChildren();const h=document.createElement('h2');h.textContent=title;const close=button('关闭','close',()=>dialog.close());const head=document.createElement('div');head.className='dialog-heading';head.append(h,close);dialog.append(head);build(dialog);dialog.showModal();}
   function formField(parent,label,value=''){const id='vault-field-'+Math.random().toString(36).slice(2),l=document.createElement('label');l.htmlFor=id;l.textContent=label;const input=document.createElement('input');input.id=id;input.value=value;input.maxLength=200;parent.append(l,input);return input;}
@@ -27,7 +40,7 @@ export function mountExplorer(container,{client,space,onOpen=()=>{},onChange=()=
   toolbar.append(button('新建笔记','plan',()=>create('markdown')),button('新建文件夹','folder',()=>create('folder')),button('导入文件','upload',()=>picker.click()),button('刷新文件树','redo',()=>refresh()));
   const rootButton=button(space.name,'folder',()=>select(''));const rootName=document.createElement('span');rootName.textContent=space.name;rootButton.append(rootName);rootButton.classList.add('vault-root');root.append(toolbar,rootButton,location,tree,feedback,picker);
   function render(){
-    const open=new Set([...tree.querySelectorAll('details[open]')].map(d=>d.dataset.path));tree.replaceChildren();
+    tree.replaceChildren();
     const term=filter.trim().toLowerCase();
     function children(parent,node){
       for(const entry of entries.filter(e=>e.path.split('/').slice(0,-1).join('/')===parent)){
@@ -35,14 +48,26 @@ export function mountExplorer(container,{client,space,onOpen=()=>{},onChange=()=
         const row=document.createElement('div');row.className='vault-row';row.dataset.path=entry.path;
         const label=button(entry.name,entry.kind==='folder'?'folder':entry.kind==='pdf'?'read':'plan',async()=>{
           if(entry.kind==='folder'){select(entry.path);return;}
-          select(entry.path.split('/').slice(0,-1).join('/'));await onOpen(entry);
+          select(entry.path.split('/').slice(0,-1).join('/'),entry.path);await onOpen(entry);
         });
         const text=document.createElement('span');text.textContent=entry.name;label.append(text);label.classList.add('vault-entry');label.title=entry.path;
-        if(entry.kind==='folder' && selected===entry.path)row.classList.add('is-selected');
+        row.classList.toggle('is-selected',selectedPath===entry.path);
         row.append(label,button('操作 '+entry.name,'more',()=>actions(entry)));row.draggable=true;
         row.addEventListener('dragstart',event=>{event.stopPropagation();event.dataTransfer.setData('application/x-lexivault-path',entry.path);event.dataTransfer.effectAllowed='move';});
         if(entry.kind==='folder'){
-          const details=document.createElement('details');details.dataset.path=entry.path;details.open=!!term || open.has(entry.path) || selected===entry.path || selected.startsWith(entry.path+'/');const summary=document.createElement('summary');summary.setAttribute('role','treeitem');summary.setAttribute('aria-label',entry.name+' 文件夹');summary.append(row);details.append(summary);children(entry.path,details);dropTarget(row,entry.path);node.append(details);
+          const group=document.createElement('div');group.className='vault-children';group.setAttribute('role','group');
+          const toggle=button('展开或收起 '+entry.name,null,()=>{
+            if(term){
+              if(group.hidden)searchCollapsed.delete(entry.path);else searchCollapsed.add(entry.path);
+            }else if(group.hidden)expanded.add(entry.path);else expanded.delete(entry.path);
+            showChildren(group.hidden);
+          });
+          toggle.className='vault-disclosure';toggle.textContent='›';
+          function showChildren(show){
+            group.hidden=!show;toggle.setAttribute('aria-expanded',String(show));
+          }
+          showChildren(term ? !searchCollapsed.has(entry.path) : expanded.has(entry.path));
+          row.setAttribute('role','treeitem');row.prepend(toggle);children(entry.path,group);dropTarget(row,entry.path);node.append(row,group);
         }else {row.setAttribute('role','treeitem');node.append(row);}
       }
     }
@@ -52,7 +77,7 @@ export function mountExplorer(container,{client,space,onOpen=()=>{},onChange=()=
   }
   function dropTarget(target,directory){target.addEventListener('dragover',event=>{event.preventDefault();event.stopPropagation();target.classList.add('is-drop-target');});target.addEventListener('dragleave',()=>target.classList.remove('is-drop-target'));target.addEventListener('drop',event=>{event.preventDefault();event.stopPropagation();target.classList.remove('is-drop-target');const destinationFolder=typeof directory==='function'?directory():directory;const source=event.dataTransfer.getData('application/x-lexivault-path');if(source){const name=source.split('/').pop();void mutation(()=>client.request(base+'/move',{method:'POST',body:JSON.stringify({source,destination:[destinationFolder,name].filter(Boolean).join('/')})})).catch(error=>message(error.message,true));}else{select(destinationFolder);void upload([...event.dataTransfer.files]).catch(error=>message(error.message,true));}});}
   dropTarget(rootButton,'');dropTarget(tree,()=>selected);
-  async function refresh(){if(closed || refreshing)return;refreshing=true;try{const data=await client.request(base);if(closed)return;entries=data.entries || [];if(selected && !entries.some(e=>e.kind==='folder'&&e.path===selected))selected='';client.directory=selected;render();if(data.warnings?.length)message(data.warnings.map(w=>w.path+': '+w.message).join('；'),true);else if(feedback.classList.contains('is-error'))message('');}catch(error){message(error.message,true);}finally{refreshing=false;}}
+  async function refresh(){if(closed || refreshing)return;refreshing=true;try{const data=await client.request(base);if(closed)return;entries=data.entries || [];if(selected && !entries.some(e=>e.kind==='folder'&&e.path===selected))selected='';if(!entries.some(e=>e.path===selectedPath))selectedPath='';client.directory=selected;render();if(data.warnings?.length)message(data.warnings.map(w=>w.path+': '+w.message).join('；'),true);else if(feedback.classList.contains('is-error'))message('');}catch(error){message(error.message,true);}finally{refreshing=false;}}
   const timer=setInterval(()=>void refresh(),3000);void refresh();
-  return {refresh,get entries(){return entries;},get directory(){return selected;},search(value){filter=value;render();},destroy(){closed=true;clearInterval(timer);dialog.remove();root.remove();}};
+  return {refresh,get entries(){return entries;},get directory(){return selected;},search(value){if(filter!==value)searchCollapsed.clear();filter=value;render();},destroy(){closed=true;clearInterval(timer);pane.removeEventListener('click',clearOnBlank);dialog.remove();root.remove();}};
 }

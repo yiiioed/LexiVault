@@ -1,15 +1,71 @@
 import sqlite3
+import json
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
 from backend.app import create_app
 from backend.storage import Workspace
+from backend.tests.auth_helpers import sign_in
+
+
+def test_choose_existing_directory_registers_for_current_account_and_cancel_preserves_selection(tmp_path,monkeypatch):
+    application=create_app(tmp_path/'config')
+    folder=tmp_path/'existing';folder.mkdir()
+    note=folder/'existing.md';note.write_text('# Keep this note',encoding='utf-8')
+    picked=[str(folder),None]
+    monkeypatch.setattr('backend.workspace_api.subprocess.run',lambda *args,**kwargs:SimpleNamespace(returncode=0,stdout=json.dumps(picked.pop(0))))
+    with TestClient(application) as client:
+        user=sign_in(client)
+        response=client.post('/api/workspaces/choose');assert response.status_code==200,response.text
+        space=response.json()
+        assert space['path']==str(folder.resolve())
+        assert application.state.registry.authorized(space['id'],user['id']).root==folder.resolve()
+        assert client.get('/api/workspace/current').json()['id']==space['id']
+        assert client.post('/api/workspaces/choose').json()=={'cancelled':True}
+        assert client.get('/api/workspace/current').json()['id']==space['id']
+        assert note.read_text(encoding='utf-8')=='# Keep this note'
+
+
+def test_create_workspace_in_selected_location_handles_cancel_and_name_collision(tmp_path, monkeypatch):
+    config = tmp_path / 'config'
+    parent = tmp_path / '我的资料'
+    parent.mkdir()
+    created = parent / '毕业课题'
+    monkeypatch.setattr('backend.workspace_api.select_workspace_directory', lambda title: None)
+    with TestClient(create_app(config)) as client:
+        sign_in(client)
+        response = client.post('/api/workspaces', json={'name':'毕业课题'})
+        assert response.status_code == 200 and response.json() == {'cancelled': True}
+        assert not created.exists()
+        assert client.get('/api/workspace/current').json() is None
+
+        monkeypatch.setattr('backend.workspace_api.select_workspace_directory', lambda title: parent)
+        response = client.post('/api/workspaces', json={'name':' 毕业课题 '})
+        assert response.status_code == 201, response.text
+        space = response.json()
+        assert space['path'] == str(created.resolve())
+        assert [item.name for item in created.iterdir()] == ['.lexivault']
+        assert not (config / 'workspaces').exists()
+        assert client.get('/api/workspace/current').json()['id'] == space['id']
+
+        existing = parent / '已有资料'
+        existing.mkdir()
+        note = existing / '笔记.md'
+        note.write_text('已有笔记', encoding='utf-8')
+        assert client.post('/api/workspaces', json={'name':'已有资料'}).status_code == 409
+        assert client.post('/api/workspaces', json={'name':'../越界'}).status_code == 422
+        assert not (tmp_path / '越界').exists()
+        assert list(existing.iterdir()) == [note]
+        assert note.read_text(encoding='utf-8') == '已有笔记'
+        assert client.get('/api/workspace/current').json()['id'] == space['id']
 
 
 def test_current_workspace_and_conversations_are_isolated_and_survive_restart(tmp_path):
     app=create_app(tmp_path/'config')
     with TestClient(app) as client:
         client.headers['X-LexiVault-Token']=client.get('/api/session').json()['token']
+        sign_in(client)
         assert client.get('/api/workspace/current').json() is None
         first=client.post('/api/workspaces',json={'name':'空间甲'}).json()
         second=client.post('/api/workspaces',json={'name':'空间乙'}).json()
@@ -23,7 +79,7 @@ def test_current_workspace_and_conversations_are_isolated_and_survive_restart(tm
         client.post(f"/api/workspaces/{first['id']}/open")
         assert client.get('/api/workspace/current').json()['id']==first['id']
     with TestClient(create_app(tmp_path/'config')) as restarted:
-        restarted.get('/api/session')
+        sign_in(restarted)
         assert restarted.get('/api/workspace/current').json()['id']==first['id']
         saved=restarted.get(path).json()
         assert saved['state']['workspaceName']=='空间甲'
@@ -33,6 +89,7 @@ def test_current_workspace_and_conversations_are_isolated_and_survive_restart(tm
 def test_invalid_duplicate_messages_cannot_erase_saved_conversations(tmp_path):
     with TestClient(create_app(tmp_path/'config')) as client:
         client.headers['X-LexiVault-Token']=client.get('/api/session').json()['token']
+        sign_in(client)
         workspace=client.post('/api/workspaces',json={'name':'测试'}).json()
         path=f"/api/workspaces/{workspace['id']}/assistant"
         chat={'id':'c','title':'真实对话','messages':[{'id':'m','role':'user','text':'保留'}]}

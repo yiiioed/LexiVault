@@ -26,6 +26,8 @@ class Check(HTMLParser):
         if tag=='use' and a.get('href','').startswith('#'): self.references.append(a['href'][1:])
 for html in sorted(DIST.glob('*.html')):
     parser=Check(); parser.feed(html.read_text(encoding='utf-8'))
+    if html.name in {'plans.html','discover.html','reader.html','graph.html'}:
+        assert any(unquote(urlsplit(src).path).endswith('/sidebar.js') or unquote(urlsplit(src).path) == 'sidebar.js' for src in parser.resources), f'{html.name}: missing shared sidebar behavior script'
     for ref in parser.references+parser.labels: assert ref in parser.ids, f'{html.name}: missing ID {ref}'
     for src in parser.resources:
         assert not src.startswith(('http:','https:')),f'external runtime resource {src}'

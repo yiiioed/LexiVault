@@ -222,6 +222,8 @@ __marimo__/
 # LexiVault local environment configuration (keep shareable templates)
 .env.*
 !.env.example
+.lexivault-credentials.key
+.lv-credentials-*
 
 # Workspace metadata, caches and history
 .lexivault/

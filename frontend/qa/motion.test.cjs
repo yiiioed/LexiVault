@@ -190,6 +190,17 @@ test('hidden tabs and offscreen scenes suspend work and resume without advancing
   assert.ok(ui.q('canvas').width * ui.q('canvas').height <= 1002000);
 });
 
+test('resizing the artwork between animation frames keeps the last drawing buffer until repaint', () => {
+  const ui = setup({gpu: true}); ui.load(); ui.advance();
+  const canvas = ui.q('canvas'), previousWidth = canvas.width, previousDraws = ui.calls.draws;
+  ui.q('.brand-art').getBoundingClientRect = () => ({width: 858, height: 425});
+  ui.observers.resize();
+  assert.equal(canvas.width, previousWidth);
+  ui.step(50);
+  assert.ok(canvas.width > previousWidth);
+  assert.ok(ui.calls.draws > previousDraws);
+});
+
 test('GPU failure and lost contexts retain the fallback and can restore after context recovery', () => {
   const failed = setup({gpu: true, compileFailure: true}); failed.advance();
   assert.equal(failed.q('.brand-art').dataset.renderer, undefined);

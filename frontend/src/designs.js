@@ -1,6 +1,6 @@
 import { initSuite, FEATURES } from "./suite.js";
 initSuite();
-const ids = { assistant: "01-agent", discover: "02-discover", reader: "03-reader", plans: "04-plans", graph: "05-graph", knowledge: "06-knowledge" };
+const ids = { assistant: "01-agent", discover: "02-discover", reader: "03-reader", plans: "04-plans", graph: "05-graph" };
 function render() {
   const f = document.getElementById("design-module").value, t = document.getElementById("design-theme").value, src = `design-assets/${ids[f]}-${t}.png`;
   document.getElementById("design-preview").src = src;
