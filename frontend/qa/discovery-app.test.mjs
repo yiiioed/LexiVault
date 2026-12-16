@@ -9,6 +9,42 @@ import { PAPER_FIXTURES } from './discovery-fixtures.mjs';
 EXAMPLE_PAPERS.push(...PAPER_FIXTURES);
 const html=await readFile(new URL('../dist/discover.html',import.meta.url),'utf8');
 
+test('live discovery restores applied filters after reload and persists reset', () => {
+ let storage = {};
+ function visit(check) {
+   const w = domEnv(html, 'http://localhost/discover.html').window;
+   const q = s => w.document.querySelector(s);
+   Object.assign(w.localStorage, storage);
+   w.LexiVaultSpace = {available:true, userId:'researcher', request:async()=>({configured:false})};
+   const app = initDiscovery();
+   try {
+     check(q, selector=>q(selector).dispatchEvent(new w.Event('change')));
+     storage = {...w.localStorage};
+   } finally { app.destroy(); w.close(); }
+ }
+ visit((q,change)=>{
+   q('#discovery-year-from').value='1990'; change('#discovery-year-from');
+   q('#filter-open-access').checked=true; change('#filter-open-access');
+   q('#filter-has-pdf').checked=true; change('#filter-has-pdf');
+   q('#discovery-sort').value='oldest'; change('#discovery-sort');
+   q('#discovery-page-size').value='20'; change('#discovery-page-size');
+ });
+ visit(q=>{
+   assert.equal(q('#discovery-year-from').value,'1990');
+   assert.equal(q('#discovery-year-slider-from').value,'1990');
+   assert.ok(q('#filter-open-access').checked && q('#filter-has-pdf').checked);
+   assert.equal(q('#discovery-sort').value,'oldest');
+   assert.equal(q('#discovery-page-size').value,'20');
+   q('#reset-discovery-filters').click();
+ });
+ visit(q=>{
+   assert.equal(q('#discovery-year-from').value,String(new Date().getFullYear()-5));
+   assert.equal(q('#discovery-sort').value,'relevance');
+   assert.equal(q('#filter-open-access').checked,false);
+   assert.equal(q('#filter-has-pdf').checked,false);
+ });
+});
+
 test('live arXiv search preserves the selected folder and continues after one paper fails', async t => {
  const dom = domEnv(html, 'http://127.0.0.1:8000/discover.html'), w = dom.window, d = w.document;
  const q = selector => d.querySelector(selector), calls = [], acquisitions = [];
@@ -43,9 +79,9 @@ test('live arXiv search preserves the selected folder and continues after one pa
  await until(() => q('[data-toggle-paper]'));
  assert.equal(q('.d-paper img'), null);
  q('[data-toggle-paper]').click();
- q('[data-live-page="2"]').click();
- await until(() => q('[data-toggle-paper]')?.dataset.togglePaper === second);
- q('[data-toggle-paper]').click();
+ q('[data-live-page="more"]').click();
+ await until(() => q('[data-toggle-paper="'+second+'"]'));
+ q('[data-toggle-paper="'+second+'"]').click();
  q('#confirm-acquisition').click();
  await until(() => q('#acquisition-dialog').open);
  const folder = q('#destination-real-folder');
@@ -61,6 +97,43 @@ test('live arXiv search preserves the selected folder and continues after one pa
  q('[data-retry-paper]').click();
  await until(() => d.querySelectorAll('#discovery-queue a[href^="reader.html"]').length === 2);
  assert.equal(acquisitions[2].id, first);
+});
+
+test('combined sources filter and deduplicate across batches, retain partial results and retry the failed source', async t => {
+ const dom=domEnv(html,'http://127.0.0.1:8000/discover.html'),w=dom.window,d=w.document;
+ const q=s=>d.querySelector(s), calls=[];
+ let fail=false;
+ const paper=(id,title,extra={})=>({id,title,year:2025,abstract:'',authors:['Lee'],tags:[],pdf_available:false,...extra});
+ w.LexiVaultSpace={available:true,userId:'both',current:{id:'ws',layout:'files'},async request(path){
+   if(path.endsWith('/credential')) return {configured:true};
+   const url=new URL(path,'http://localhost');calls.push(url);
+   if(path.includes('/arxiv/'))return {total:1,items:[paper('2501.12345','Both sources',{doi:'10.1000/a',pdf_available:true})]};
+   if(fail)throw Error('来源超时');
+   if(+url.searchParams.get('start')>0)return {total:11,items:[paper('W4','Later',{is_oa:true})]};
+   return {total:11,items:[paper('W1','Both sources',{doi:'https://doi.org/10.1000/A'}),paper('W2','Open HTML',{is_oa:true}),paper('W3','Cached PDF',{pdf_available:true})]};
+ }};
+ const app=initDiscovery();t.after(()=>{app.destroy();w.close();});
+ const wait=async f=>{for(let i=0;i<60;i++){if(f())return;await new Promise(r=>setTimeout(r,5));}assert.fail('search timeout');};
+ const submit=sel=>q(sel).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+ const input=(sel,v)=>{const el=q(sel);el.checked=v;el.dispatchEvent(new w.Event('change',{bubbles:true}));};
+ await wait(()=>q('#source-settings-status').textContent.includes('OpenAlex'));
+ q('#source-settings').click();await wait(()=>!q('#source-config-form button[type=submit]').disabled);
+ assert.ok(q('#source-enable-crossref').disabled);assert.ok(q('#source-enable-arxiv').checked&&q('#source-enable-openalex').checked);
+ submit('#source-config-form');await wait(()=>!q('#source-config-dialog').open);
+ q('#discovery-query').value='example';submit('#discovery-search-form');
+ await wait(()=>d.querySelectorAll('.d-paper').length===3);
+ assert.deepEqual(calls.map(u=>u.pathname).sort(),['/api/discovery/arxiv/search','/api/discovery/openalex/search']);
+ assert.match(q('.d-paper').textContent,/arXiv、OpenAlex/);
+ input('#filter-open-access',true);assert.equal(d.querySelectorAll('.d-paper').length,2);
+ input('#filter-has-pdf',true);assert.equal(d.querySelectorAll('.d-paper').length,1);
+ input('#filter-open-access',false);assert.equal(d.querySelectorAll('.d-paper').length,2);
+ input('#filter-has-pdf',false);q('[data-live-page="more"]').click();await wait(()=>d.querySelectorAll('.d-paper').length===4);
+ assert.equal(calls.at(-1).searchParams.get('start'),'10');
+ fail=true;q('#discovery-year-slider-from').value='2024';q('#discovery-year-slider-from').dispatchEvent(new w.Event('change'));
+ await wait(()=>q('.d-results-footnote').textContent.includes('来源超时'));
+ assert.equal(calls.at(-1).searchParams.get('year_from'),'2024');assert.equal(d.querySelectorAll('.d-paper').length,1);
+ fail=false;q('[data-live-page="more"]').click();await wait(()=>d.querySelectorAll('.d-paper').length===3);
+ assert.doesNotMatch(q('.d-results-footnote').textContent,/超时/);
 });
 
 function setup(t,saved={}){
@@ -111,7 +184,7 @@ test('live OpenAlex requires an applied Key and uses the same local acquisition 
  select.dispatchEvent(new w.Event('change'));
  submit('#live-source-form');
  assert.match(q('#live-source-error').textContent, /请输入/);
- assert.equal(calls.length, 1);
+ assert.equal(calls.filter(c=>!c.path.endsWith('/credential')).length, 0);
  q('#live-openalex-key').value = key;
  submit('#live-source-form');
  await until(() => !q('#source-config-dialog').open);
@@ -128,7 +201,7 @@ test('live OpenAlex requires an applied Key and uses the same local acquisition 
  submit('#acquisition-form');
  await until(() => q('a[href="reader.html?document=openalex-local-doc"]'));
  assert.match(q('#discovery-queue').textContent, /OpenAlex 缓存/);
- assert.equal(calls.filter(item => item.path.includes('/openalex/')).length, 4);
+ assert.equal(calls.filter(item => item.path.endsWith('/credential') && item.options.method==='PUT').length, 1);
  for (const {path, options} of calls) {
    assert.ok(!path.includes(key));
    if (options.method !== 'PUT') assert.ok(!options.body?.includes(key));
@@ -170,16 +243,12 @@ test('source choices stay in the configuration dialog and apply together without
  u.q('#source-config-dialog').close();u.click('#source-settings');assert.equal(u.q('#source-enable-openalex').checked,false);
  u.click('#source-enable-openalex');u.submit('#source-config-form');assert.equal(u.api.snapshot().sources.includes('openalex'),true);assert.equal(u.d.querySelectorAll('.d-paper').length,6);assert.match(u.q('#source-settings-status').textContent,/4/);
 });
-test('year histogram shows real counts on hover and supports keyboard navigation and a single-year selection',t=>{
- const u=setup(t),bar=u.q('[data-year-bin="2024"]');bar.dispatchEvent(new u.w.MouseEvent('pointerover',{bubbles:true}));
- assert.equal(u.q('#discovery-year-tooltip').hidden,false);assert.equal(u.q('#discovery-year-tooltip-year').textContent,'2024');assert.match(u.q('#discovery-year-tooltip-count').textContent,/1 篇/);
- u.q('#discovery-year-chart').dispatchEvent(new u.w.Event('pointerleave'));assert.equal(u.q('#discovery-year-tooltip').hidden,true);
- bar.focus();bar.dispatchEvent(new u.w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));assert.equal(u.d.activeElement.dataset.yearBin,'2025');assert.equal(u.q('#discovery-year-tooltip-year').textContent,'2025');
- u.click('[data-year-bin="2023"]');assert.deepEqual([u.api.snapshot().filters.from,u.api.snapshot().filters.to],[2023,2023]);assert.equal(u.d.querySelectorAll('.d-paper').length,1);assert.equal(u.api.snapshot().queue.length,2);
- u.click('#reset-discovery-filters');assert.equal(u.q('#discovery-year-slider-from').value,'2021');assert.equal(u.q('#discovery-year-slider-to').value,'2026');
+test('unified filters show year range and separate access switches without prototype counts',t=>{
+ const u=setup(t);assert.equal(u.q('#discovery-year-chart,[data-type-count],[data-paper-type]'),null);
+ assert.ok(u.q('#filter-open-access'));assert.ok(u.q('#filter-has-pdf'));assert.ok(u.q('#discovery-year-slider'));
 });
 test('year handles preview immediately, commit on release and clamp instead of crossing',t=>{
- const u=setup(t);u.input('#discovery-year-slider-from','2023');assert.equal(u.q('#discovery-year-label-from').textContent,'2023');assert.equal(u.q('[data-year-bin="2021"]').classList.contains('is-in-range'),false);assert.equal(u.api.snapshot().filters.from,2021);
+ const u=setup(t);u.input('#discovery-year-slider-from','2023');assert.equal(u.q('#discovery-year-label-from').textContent,'2023');assert.equal(u.api.snapshot().filters.from,2021);
  u.input('#discovery-year-slider-from','2023','change');assert.equal(u.api.snapshot().filters.from,2023);assert.equal(u.d.querySelectorAll('.d-paper').length,3);
  u.input('#discovery-year-slider-to','2024','change');assert.equal(u.d.querySelectorAll('.d-paper').length,2);
  u.input('#discovery-year-slider-to','2021','change');assert.deepEqual([u.api.snapshot().filters.from,u.api.snapshot().filters.to],[2023,2023]);assert.equal(u.q('#discovery-year-slider-to').value,'2023');
@@ -189,16 +258,17 @@ test('year handles preview immediately, commit on release and clamp instead of c
 test('clicking and dragging the year rail uses one stable scale and pointer cancellation restores the range',t=>{
  const u=setup(t),slider=u.q('#discovery-year-slider');slider.getBoundingClientRect=()=>({left:100,width:216});
  const pointer=(type,x)=>{const e=new u.w.MouseEvent(type,{bubbles:true,cancelable:true,clientX:x,button:0});Object.defineProperty(e,'pointerId',{value:1});slider.dispatchEvent(e);};
- pointer('pointerdown',188);assert.equal(u.q('#discovery-year-label-from').textContent,'2023');pointer('pointermove',228);pointer('pointerup',228);
- assert.deepEqual([u.api.snapshot().filters.from,u.api.snapshot().filters.to],[2024,2026]);assert.equal(u.q('#discovery-year-slider-from').min,'2021');assert.equal(u.d.querySelectorAll('.d-paper').length,2);
- pointer('pointerdown',268);assert.equal(u.q('#discovery-year-label-to').textContent,'2025');pointer('pointercancel',268);
+ const x=year=>108+200*(year-1900)/(Number(u.q('#discovery-year-slider-to').max)-1900);
+ pointer('pointerdown',x(2023));assert.equal(u.q('#discovery-year-label-from').textContent,'2023');pointer('pointermove',x(2024));pointer('pointerup',x(2024));
+ assert.deepEqual([u.api.snapshot().filters.from,u.api.snapshot().filters.to],[2024,2026]);assert.equal(u.q('#discovery-year-slider-from').min,'1900');assert.equal(u.d.querySelectorAll('.d-paper').length,2);
+ pointer('pointerdown',x(2025));assert.equal(u.q('#discovery-year-label-to').textContent,'2025');pointer('pointercancel',x(2025));
  assert.equal(u.q('#discovery-year-label-to').textContent,'2026');assert.equal(u.q('#discovery-year-to').value,'2026');assert.equal(u.api.snapshot().filters.to,2026);
 });
-test('precise year inputs expand the histogram scale and report invalid values beside the control',t=>{
- const u=setup(t);u.input('#discovery-year-from','2002','change');assert.equal(u.d.querySelectorAll('[data-year-bin]').length,25);assert.equal(u.q('#discovery-year-slider-from').min,'2002');assert.equal(u.q('[data-year-bin="2010"]').dataset.yearCount,'0');
- u.input('#discovery-year-slider-from','2022','change');assert.equal(u.q('#discovery-year-slider-from').min,'2002');assert.equal(u.api.snapshot().filters.from,2022);
+test('precise year inputs share the full slider range and report invalid values beside the control',t=>{
+ const u=setup(t);u.input('#discovery-year-from','2002','change');assert.equal(u.q('#discovery-year-slider-from').min,'1900');
+ u.input('#discovery-year-slider-from','2022','change');assert.equal(u.q('#discovery-year-slider-from').min,'1900');assert.equal(u.api.snapshot().filters.from,2022);
  u.input('#discovery-year-from','2027','change');assert.equal(u.q('#discovery-year-error').hidden,false);assert.equal(u.q('#discovery-year-precision').open,true);assert.equal(u.api.snapshot().filters.from,2022);
- u.click('#reset-discovery-filters');assert.equal(u.q('#discovery-year-error').hidden,true);assert.equal(u.q('#discovery-year-slider-from').min,'2021');
+ u.click('#reset-discovery-filters');assert.equal(u.q('#discovery-year-error').hidden,true);assert.equal(u.q('#discovery-year-slider-from').min,'1900');
 });
 test('credential mode blocks missing keys and stores only access mode, not secrets or contact email',t=>{
  const u=setup(t);u.click('#source-settings');u.input('#source-mode-semantic','key','change');u.submit('#source-config-form');assert.equal(u.q('#source-config-dialog').open,true);assert.match(u.q('#source-config-error').textContent,/API Key/);

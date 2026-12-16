@@ -143,7 +143,19 @@ function liveStyles(view, paperLabel, index) {
       if (name === 'StrongEmphasis') mark(start, end, 'bold', 'strong');
       if (name === 'Emphasis') mark(start, end, 'italic', 'em');
       if (name === 'Strikethrough') mark(start, end, 'strike', 'del');
-      if (name === 'Highlight') mark(start, end, 'highlight', 'mark');
+      if (name === 'Highlight') {
+        // "====" can be parsed as two adjacent delimiters, including while
+        // typing. Leave it literal. An empty mark disables the whole view plugin.
+        if (end - start <= 4) return false;
+        // Replacement widgets add invisible images that browsers treat as word
+        // boundaries. Keep both delimiters in the text flow, even when hidden.
+        const show = editing(start, end);
+        mark(show ? start : start + 2, show ? end : end - 2, 'highlight', 'mark');
+        if (!show) {
+          mark(start, start + 2, 'highlight-delimiter');
+          mark(end - 2, end, 'highlight-delimiter');
+        }
+      }
       if (name === 'InlineCode' || name === 'CodeText') mark(start, end, 'code');
       if (name === 'TaskMarker' && !editing(start, end)) {
         const widget = new TaskBox(doc.sliceString(start, end).toLowerCase() === '[x]');
@@ -159,7 +171,7 @@ function liveStyles(view, paperLabel, index) {
         ranges.push(Decoration.replace({ widget }).range(start, end));
         return false;
       }
-      if (['HeaderMark', 'QuoteMark', 'EmphasisMark', 'CodeMark', 'HighlightMark', 'StrikethroughMark'].includes(name)) {
+      if (['HeaderMark', 'QuoteMark', 'EmphasisMark', 'CodeMark', 'StrikethroughMark'].includes(name)) {
         const owner = node.parent;
         const show = name === 'QuoteMark' ? editing(line.from, line.to + 1)
           : editing(owner.from, name === 'HeaderMark' ? owner.to + 1 : owner.to);
@@ -201,6 +213,26 @@ export function createLiveNote(parent, value, onChange, paperLabel, index) {
     refreshLinks() { view.dispatch({ effects: refreshLinks.of(null) }); },
     sync(text) { if (view.state.doc.toString() !== text) view.setState(stateFor(text)); },
     get selection() { return view.state.selection.main; },
+    highlightSelection() {
+      const { from, to } = view.state.selection.main;
+      // A line selection can include its newline. Keep whitespace outside the
+      // delimiters so the parser recognizes each highlight and hides both marks.
+      const changes = [];
+      for (const match of view.state.sliceDoc(from, to).matchAll(/\S(?:[^\n]*\S)?/g)) {
+        const start = from + match.index;
+        const end = start + match[0].length;
+        // Selecting rendered text may include either or both hidden delimiters.
+        let node = syntaxTree(view.state).resolveInner(start, 1);
+        while (node && node.name !== 'Highlight') node = node.parent;
+        if (node && end <= node.to) continue;
+        changes.push({ from: start, to: end, insert: '==' + match[0] + '==' });
+      }
+      if (changes.length) {
+        const last = changes[changes.length - 1];
+        view.dispatch({ changes, selection: { anchor: last.to + 4 * changes.length }, scrollIntoView: true });
+      }
+      view.focus();
+    },
     insert(text, append) {
       const { from, to } = append ? { from: view.state.doc.length, to: view.state.doc.length } : view.state.selection.main;
       view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, scrollIntoView: true });

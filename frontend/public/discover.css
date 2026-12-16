@@ -85,8 +85,8 @@ body[data-feature=discover] .lv-shell{min-height:0}
 .d-types label>small{margin-left:auto;color:var(--d-muted);font-size:9px;font-variant-numeric:tabular-nums;min-width:18px;text-align:center}
 .d-types label:has(input:checked)>span{color:var(--accent)}
 .d-types input,.d-check-line input,.d-folder-options input{accent-color:var(--accent);flex-shrink:0;width:13px;height:13px;margin:0}
-.d-types .d-oa-filter{padding:12px 0 1px;margin:8px 0 0;border-top:1px solid var(--d-soft-line);border-radius:0;gap:7px;justify-content:space-between}
-.d-types .d-oa-filter:hover{background:none}
+.d-oa-filter{display:flex;align-items:center;cursor:pointer;padding:12px 0 1px;margin:8px 0 0;border-top:1px solid var(--d-soft-line);border-radius:0;gap:7px;justify-content:space-between}
+.d-oa-filter:hover{background:none}
 .d-oa-filter>span>strong{font-size:10px;font-weight:500;display:block}
 .d-oa-filter>span>small{font-size:8px;font-weight:400;color:var(--d-muted);display:block;margin-top:4px}
 .d-oa-filter input{appearance:none;width:28px;height:16px;border:1px solid var(--line);border-radius:12px;background:var(--line);position:relative;cursor:pointer;transition:background .15s}

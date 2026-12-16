@@ -1,3 +1,4 @@
+import { initSettings } from "./settings.js";
 const MODE_KEY = "lexivault.sidebar.mode";
 const CONTROLLER = /* @__PURE__ */ Symbol.for("lexivault.sidebar.controller");
 function initSidebar() {
@@ -92,7 +93,7 @@ function initSidebar() {
   }
   surface.addEventListener("click", toggle);
   aside.addEventListener("click", (event) => {
-    if (event.defaultPrevented || event.target.closest(".lv-popover,.history-menu,a,button,input,select,textarea,label,[contenteditable],summary")) return;
+    if (event.defaultPrevented || event.target.closest(".lv-popover,a,button,input,select,textarea,label,[contenteditable],summary")) return;
     if (window.getSelection?.()?.toString()) return;
     toggle();
   });
@@ -148,6 +149,7 @@ function initSidebar() {
   } };
   aside[CONTROLLER] = controller;
   window.LexiVaultSidebar = controller;
+  initSettings(controller);
   setTheme(theme, false);
   render();
   return controller;

@@ -1,3 +1,5 @@
+import { createYearFilter } from './year-range.js';
+import { mergeResults, samePaper } from './merged-results.js';
 import { icon } from '../suite.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -34,9 +36,37 @@ export function initLiveDiscovery(space) {
   const dialog = q('#acquisition-dialog'), queue = new Map();
   const workspace = space.current?.layout === 'files' ? space.current : null;
   let papers = [], total = 0, page = 1, query = '', request, acquiring = false, loadingFolders = false, toastTimer;
-  let provider = 'arxiv', openAlexConfigured = false, keyRequest;
+  let selectedSources = ['arxiv'], openAlexConfigured = false, keyRequest;
   const sourcePreference = space.userId ? 'lexivault.discovery.source.' + space.userId : null;
+  const filterKey = 'lexivault.discovery.filters.' + (space.userId || 'guest');
+  const oa = q('#filter-open-access'), pdf = q('#filter-has-pdf');
 
+  const sourceNames = () => selectedSources.map(id=>providers[id]).join('、');
+  const currentYear = new Date().getFullYear(), defaultFrom = currentYear - 5;
+  let years = {from:defaultFrom,to:currentYear}, batches = new Map(), merged = [], failures = [];
+  const yearFilter = createYearFilter({document,getState:()=>({filters:years}),onCommit:()=>void search(),signal:lifecycle.signal});
+  function validYears(from, to) {
+    return Number.isInteger(from) && Number.isInteger(to) && from >= 1900 && from <= to && to <= 2100;
+  }
+  function rememberFilters() {
+    const filters = {...years, oa:oa.checked, pdf:pdf.checked, sort:sort.value, pageSize:pageSize.value};
+    try { window.localStorage.setItem(filterKey, JSON.stringify(filters)); } catch { /* Browser storage is optional. */ }
+  }
+  function restoreFilters() {
+    let saved;
+    try { saved = JSON.parse(window.localStorage.getItem(filterKey)); } catch { /* Use defaults. */ }
+    if (saved) {
+      if (validYears(saved.from, saved.to)) years = {from:saved.from, to:saved.to};
+      oa.checked = saved.oa === true;
+      pdf.checked = saved.pdf === true;
+      for (const [field,value] of [[sort,saved.sort],[pageSize,saved.pageSize]]) {
+        if ([...field.options].some(option => option.value === value)) field.value = value;
+      }
+    }
+    yearFrom.value = years.from;
+    yearTo.value = years.to;
+    yearFilter.render();
+  }
   function status(message) { q('#discovery-status').textContent = message; }
   function notify(message) {
     status(message);
@@ -60,17 +90,17 @@ export function initLiveDiscovery(space) {
     const expanded = new Set(all('.d-paper details[open]').map(el => el.closest('[data-result-id]').dataset.resultId));
     const scroll = results.scrollTop;
     if (!papers.length) {
-      resultMessage(query ? '没有找到符合条件的论文' : `搜索 ${providers[provider]} 论文`,
-        query ? '试试其他关键词，或扩大年份范围。' : searchInput.placeholder);
+      resultMessage(query ? '没有找到符合条件的论文' : `搜索 ${sourceNames()} 论文`,
+        query ? ([...batches.values()].some(b=>b.more) ? '已载入的结果中没有匹配项。可以继续加载，或放宽筛选条件。' : '试试其他关键词，或放宽筛选条件。') : searchInput.placeholder);
       return;
     }
     results.innerHTML = papers.map(paper => {
-      const selected = queue.has(paper.id), title = escape(paper.title), id = escape(paper.id);
+      const selected = [...queue.values()].some(row=>samePaper(row.paper,paper)), title = escape(paper.title), id = escape(paper.id);
       const authors = paper.authors.length > 4 ? `${paper.authors.slice(0, 4).join('、')} 等` : paper.authors.join('、');
       const doi = /^10\.\d{4,9}\/\S+$/i.test(paper.doi ?? '') ? paper.doi.split('/').map(encodeURIComponent).join('/') : '';
       return `<article class="d-paper" data-result-id="${id}"><h4>${title}</h4>
-        <div class="d-paper-meta"><span>${escape(authors)}${paper.year ? ' · ' + escape(paper.year) : ''} · ${id}</span>
-        <span class="d-paper-access${paper.pdf_available ? ' is-open' : ''}">${paper.pdf_available ? (paper.provider === 'openalex' ? '可能有 PDF' : '公开 PDF') : '题录'}</span></div>
+        <div class="d-paper-meta"><span>${escape(authors)}${paper.year ? ' · ' + escape(paper.year) : ''} · ${paper.sources.map(id=>providers[id]).join('、')} · ${id}</span>
+        <span class="d-paper-access${paper.pdf_available ? ' is-open' : ''}">${paper.pdf_available ? (paper.provider === 'openalex' ? '可能有 PDF' : '公开 PDF') : (paper.is_oa ? '开放全文' : '题录')}</span></div>
         <p class="d-paper-summary">${escape(paper.abstract.slice(0, 340))}${paper.abstract.length > 340 ? '…' : ''}</p>
         <div class="d-paper-bottom"><div class="d-paper-tags">${paper.tags.map(tag => `<span>${escape(tag)}</span>`).join('')}</div></div>
         <details${expanded.has(paper.id) ? ' open' : ''}><summary>摘要与来源</summary><p>${escape(paper.abstract)}</p>
@@ -80,50 +110,51 @@ export function initLiveDiscovery(space) {
     results.scrollTop = scroll;
   }
   function renderPagination() {
-    const size = Number(pageSize.value), pages = Math.max(1, Math.ceil(Math.min(total, 1000) / size));
-    q('#discovery-result-count').textContent = query ? `${providers[provider]} · ${total.toLocaleString('zh-CN')} 篇` : providers[provider];
-    q('#discovery-page-range').textContent = papers.length ? `${(page - 1) * size + 1}–${(page - 1) * size + papers.length} / ${total} 篇` : '';
-    pagination.innerHTML = pages > 1 ? `<button type="button" data-live-page="${page-1}" aria-label="上一页"${page <= 1 ? ' disabled' : ''}>‹</button>
-      <span aria-current="page">${page} / ${pages}</span><button type="button" data-live-page="${page+1}" aria-label="下一页"${page >= pages ? ' disabled' : ''}>›</button>` : '';
-    q('.d-results-footnote').textContent = total > 1000 ? '可翻阅前 1,000 条，缩小检索范围可查看更多。' : `论文来源为 ${providers[provider]}。`;
+    const size=Number(pageSize.value), pages=Math.max(1,Math.ceil(total/size));
+    q('#discovery-result-count').textContent=query ? sourceNames()+' · 已载入 '+total+' 篇' : sourceNames();
+    q('#discovery-page-range').textContent=papers.length ? ((page-1)*size+1)+'–'+((page-1)*size+papers.length)+' / '+total+' 篇' : '';
+    pagination.replaceChildren();
+    function button(label,n,disabled=false) {
+      const el=document.createElement('button');el.type='button';el.textContent=label;el.dataset.livePage=n;el.disabled=disabled;pagination.append(el);
+    }
+    if(pages>1){button('上一页',page-1,page===1);button('下一页',page+1,page===pages);}
+    if([...batches.values()].some(b=>b.more)) button('继续加载','more');
+    q('.d-results-footnote').textContent=[...failures,...(query?['已载入的结果合并去重后统一筛选、排序。每个来源最多浏览前 1,000 条。']:[])].join(' ');
   }
-  async function search(nextPage = 1) {
-    const from = Number(yearFrom.value), to = Number(yearTo.value);
-    const valid = Number.isInteger(from) && Number.isInteger(to) && from >= 1900 && from <= to && to <= 2100;
-    q('#discovery-year-error').hidden = valid;
-    q('#discovery-year-error').textContent = valid ? '' : '请输入 1900—2100 的有效年份范围。';
-    q('#filter-year-summary').textContent = from === 1900 && to === 2100 ? '不限' : `${from}—${to}`;
-    if (!valid) { panel('filters'); return; }
-    request?.abort();
-    if (!query) {
-      request = null; papers = []; total = 0; page = 1;
-      results.removeAttribute('aria-busy');
-      renderResults(); renderPagination(); return;
-    }
-    const pending = new window.AbortController();
-    request = pending;
-    const selectedProvider = provider, label = providers[selectedProvider];
-    const size = Number(pageSize.value);
-    const apiSort = sort.value === 'title' ? 'relevance' : sort.value;
-    const params = new URLSearchParams({ query, year_from: from, year_to: to, sort: apiSort, start: (nextPage - 1) * size, limit: size });
-    results.setAttribute('aria-busy', 'true');
-    resultMessage(`正在检索 ${label}…`); pagination.replaceChildren();
-    try {
-      const data = await space.request(`/api/discovery/${selectedProvider}/search?${params}`, { signal: pending.signal });
-      if (request !== pending) return;
-      papers = data.items.map(paper => ({ ...paper, provider: selectedProvider }));
-      if (sort.value === 'title') papers.sort((left, right) => left.title.localeCompare(right.title, 'zh-CN'));
-      total = data.total; page = nextPage; results.scrollTop = 0;
-      renderResults(); renderPagination(); status(`检索完成，共 ${total} 篇。`);
-    } catch (error) {
-      if (request !== pending) return;
-      papers = []; total = 0;
-      resultMessage('检索未完成', error.message);
-      q('#discovery-result-count').textContent = `${label} · 检索未完成`;
-      q('#discovery-page-range').textContent = ''; status(error.message);
-    } finally {
-      if (request === pending) { request = null; results.removeAttribute('aria-busy'); }
-    }
+  function showPage(n=1) {
+    const size=Number(pageSize.value);
+    total=merged.length;page=Math.min(Math.max(1,n),Math.max(1,Math.ceil(total/size)));
+    papers=merged.slice((page-1)*size,page*size);results.scrollTop=0;renderResults();renderPagination();
+  }
+  function filterLoaded(n=1) {
+    merged=mergeResults([...batches.values()].map(b=>b.items),{...years,oa:q('#filter-open-access').checked,pdf:q('#filter-has-pdf').checked,sort:sort.value});
+    showPage(n);
+  }
+  async function search(more=false) {
+    request?.abort();request=null;results.removeAttribute('aria-busy');
+    const from=Number(yearFrom.value),to=Number(yearTo.value);
+    const valid=validYears(from,to);
+    q('#discovery-year-error').hidden=valid;q('#discovery-year-error').textContent=valid?'':'请输入 1900—2100 的有效年份范围。';
+    if(!valid){panel('filters');return;}
+    years={from,to};yearFilter.render();rememberFilters();
+    if(!more){batches=new Map(selectedSources.map(id=>[id,{items:[],start:0,more:true,limit:Math.min(50,Number(pageSize.value)),error:''}]));merged=[];failures=[];page=1;}
+    if(!query){batches.clear();showPage();return;}
+    const pending=new window.AbortController();request=pending;
+    results.setAttribute('aria-busy','true');resultMessage('正在检索 '+sourceNames()+'…');pagination.replaceChildren();
+    await Promise.all([...batches].filter(([,b])=>b.more).map(async ([id,b])=>{
+      const params=new URLSearchParams({query,year_from:from,year_to:to,sort:sort.value==='title'?'relevance':sort.value,start:b.start,limit:b.limit});
+      try {
+        const data=await space.request('/api/discovery/'+id+'/search?'+params,{signal:pending.signal});
+        if(request!==pending || pending.signal.aborted)return;
+        b.items.push(...data.items.map(p=>({...p,provider:id})));
+        b.start+=b.limit;b.more=b.start<Math.min(1000,data.total);b.error='';
+      }catch(e){if(request===pending)b.error=providers[id]+'：'+e.message;}
+    }));
+    if(request!==pending || pending.signal.aborted)return;
+    failures=[...batches.values()].map(b=>b.error).filter(Boolean);
+    request=null;results.removeAttribute('aria-busy');filterLoaded(more?page:1);
+    if(failures.length===selectedSources.length&&!merged.length)resultMessage('检索未完成',failures.join(' '));
+    status([...failures,'已载入 '+total+' 篇。'].join(' '));
   }
   function pendingRows() { return [...queue.values()].filter(row => row.status === 'pending'); }
   function renderQueue() {
@@ -153,7 +184,10 @@ export function initLiveDiscovery(space) {
     if (queue.has(id)) queue.delete(id);
     else {
       const paper = papers.find(item => item.id === id);
-      if (paper) queue.set(id, { paper, status: 'pending' });
+      if (paper) {
+        const match=[...queue.entries()].find(([,row])=>samePaper(row.paper,paper));
+        if(match) queue.delete(match[0]); else queue.set(id,{paper,status:'pending'});
+      }
     }
     refreshSelection();
   }
@@ -220,11 +254,12 @@ export function initLiveDiscovery(space) {
   });
   on(pagination, 'click', event => {
     const button = event.target.closest('[data-live-page]');
-    if (button && !button.disabled) void search(Number(button.dataset.livePage));
+    if (button && !button.disabled) (button.dataset.livePage==='more' ? void search(true) : showPage(Number(button.dataset.livePage)));
   });
-  for (const field of [yearFrom, yearTo, pageSize, sort]) on(field, 'change', () => void search());
+  for (const field of [oa,pdf,pageSize]) on(field,'change',()=>{rememberFilters();filterLoaded();});
+  for (const field of [yearFrom, yearTo, sort]) on(field, 'change', () => void search());
   on(q('#reset-discovery-filters'), 'click', () => {
-    yearFrom.value = '2021'; yearTo.value = '2026'; sort.value = 'relevance'; void search();
+    yearFilter.resetDomain(); yearFrom.value=defaultFrom; yearTo.value=currentYear; q('#filter-open-access').checked=q('#filter-has-pdf').checked=false; sort.value = 'relevance'; void search();
   });
   for (const button of all('[data-workspace-tab]')) on(button, 'click', () => panel(button.dataset.workspaceTab));
   on(results, 'click', event => {
@@ -254,13 +289,8 @@ export function initLiveDiscovery(space) {
   const unregister = space.addSwitchGuard?.(() => !acquiring);
 
   searchInput.placeholder = '输入关键词、标题或 arXiv 编号…';
-  yearFrom.value = '2021'; yearTo.value = '2026';
-  q('#filter-year-summary').textContent = '2021—2026';
-  q('.d-year-group summary > span').textContent = '发表年份';
-  q('.d-year-visual').hidden = false;
-  q('#discovery-year-precision').open = true;
-  q('.d-types').closest('details').hidden = false;
-  const source = q('.d-source-config');
+  restoreFilters();
+  q('#discovery-year-precision').open=true;
   const sourceButton = q('#source-settings');
   const sourceDialog = q('#source-config-dialog');
   const sourceForm = q('#source-config-form');
@@ -286,20 +316,23 @@ export function initLiveDiscovery(space) {
     for (const panel of all('[data-discovery-provider-panel],.d-provider-panel')) panel.hidden = panel.id !== `provider-panel-${id}`;
   }
   function checkedSources() { return all('[data-source-enable]:checked').map(input => input.value); }
-  function setProviderSelection(nextProvider) {
-    for (const input of all('[data-source-enable]')) input.checked = input.value === nextProvider;
-    sourceChoice.value = nextProvider; selectSourceTab(nextProvider);
+  function setProviderSelection(ids) {
+    if(!Array.isArray(ids))ids=[ids];
+    for(const input of all('[data-source-enable]')){
+      input.disabled=!Object.hasOwn(providers,input.value);
+      input.checked=ids.includes(input.value);
+      if(input.disabled){input.parentElement.title='该来源尚未接入真实检索';input.nextElementSibling.textContent=input.nextElementSibling.textContent.replace('（未接入）','')+'（未接入）';}
+    }
+    sourceChoice.value=ids[0];selectSourceTab(ids[0]);
   }
   for (const button of all('[data-provider-tab]')) on(button, 'click', () => selectSourceTab(button.dataset.providerTab));
   for (const input of all('[data-source-enable]')) on(input, 'change', () => {
     q('#source-selection-count').textContent = `已选 ${checkedSources().length} 个`;
   });
   function renderSource() {
-    q('#source-settings-status').textContent = provider === 'arxiv' ? 'arXiv · 无需 API Key'
-      : openAlexConfigured ? 'OpenAlex · Key 已配置' : 'OpenAlex · 请绑定 Key';
-    q('#source-selection-count').textContent = `已选 ${checkedSources().length} 个`;
-    q('.d-year-group summary > span').textContent = provider === 'arxiv' ? '提交年份' : '发表年份';
-    searchInput.placeholder = provider === 'arxiv' ? '输入关键词、标题或 arXiv 编号…' : '输入关键词、标题、DOI 或 OpenAlex 编号…';
+    q('#source-settings-status').textContent=selectedSources.map(id=>id==='arxiv'?'arXiv · 无需 API Key':'OpenAlex · '+(openAlexConfigured?'Key 已配置':'请绑定 Key')).join('、');
+    q('#source-selection-count').textContent='已选 '+checkedSources().length+' 个';
+    searchInput.placeholder='输入关键词、论文标题或编号…';
   }
   function sourceFields() {
     compatibilityKey.placeholder = openAlexConfigured ? '已绑定。填入新 Key 可替换' : '粘贴 OpenAlex API Key';
@@ -311,13 +344,9 @@ export function initLiveDiscovery(space) {
     sourceError.textContent = message; sourceError.hidden = false;
     q('#live-source-error').textContent = message;
   }
-  function useProvider(nextProvider) {
-    if (provider !== nextProvider) {
-      provider = nextProvider; query = ''; renderSource(); void search();
-    }
-    if (sourcePreference) {
-      try { window.localStorage.setItem(sourcePreference, provider); } catch { /* optional display preference */ }
-    }
+  function useProvider(ids) {
+    selectedSources=Array.isArray(ids)?ids:[ids];renderSource();void search();
+    try{if(sourcePreference)window.localStorage.setItem(sourcePreference,selectedSources.join(','));}catch{}
   }
   async function credentialRequest(options, busyText) {
     if (keyRequest) return null;
@@ -342,25 +371,27 @@ export function initLiveDiscovery(space) {
     }
   }
   on(sourceButton, 'click', () => {
-    setProviderSelection(provider); compatibilityKey.value = ''; keyInput.value = '';
-    sourceFields(); sourceDialog.showModal(); q(`#provider-tab-${provider}`)?.focus();
+    setProviderSelection(selectedSources); compatibilityKey.value = ''; keyInput.value = '';
+    sourceFields(); sourceDialog.showModal(); q(`#provider-tab-${selectedSources[0]}`)?.focus();
     void credentialRequest({}, '正在读取配置…');
   });
   on(sourceChoice, 'change', () => { setProviderSelection(sourceChoice.value); sourceFields(); });
   on(sourceDialog, 'close', () => { keyRequest?.abort(); keyInput.value = ''; compatibilityKey.value = ''; sourceButton.focus(); });
   on(sourceDialog.querySelector('[data-close-dialog]'), 'click', () => sourceDialog.close());
   async function applyProvider(nextProvider, entered) {
-    if (!['arxiv', 'openalex'].includes(nextProvider)) { sourceProblem('该来源尚未接入真实检索，请先选择 arXiv 或 OpenAlex。'); return; }
-    if (nextProvider === 'openalex' && !entered && !openAlexConfigured) {
+    nextProvider=Array.isArray(nextProvider)?nextProvider:[nextProvider];
+    if (!nextProvider.length) { sourceProblem('请至少选择一个已接入的来源。'); return; }
+    if (nextProvider.some(id=>!Object.hasOwn(providers,id))) { sourceProblem('该来源尚未接入真实检索，请先选择 arXiv 或 OpenAlex。'); return; }
+    if (nextProvider.includes('openalex') && !entered && !openAlexConfigured) {
       sourceProblem('请输入 OpenAlex API Key。'); keyInput.focus(); return;
     }
-    if (nextProvider === 'openalex' && entered) {
+    if (nextProvider.includes('openalex') && entered) {
       keyInput.value = ''; compatibilityKey.value = ''; sourceError.hidden = true;
       const saved = await credentialRequest({ method: 'PUT', body: JSON.stringify({ key: entered }) }, '正在验证并保存…');
       if (!saved?.configured || !sourceDialog.open) return;
     }
     setProviderSelection(nextProvider); useProvider(nextProvider);
-    sourceDialog.close(); notify(`已选择 ${providers[provider]}。`);
+    sourceDialog.close(); notify(`已选择 ${sourceNames()}。`);
   }
   on(q('#live-source-form'), 'submit', async event => {
     event.preventDefault();
@@ -370,8 +401,7 @@ export function initLiveDiscovery(space) {
   on(sourceForm, 'submit', async event => {
     event.preventDefault();
     if (applySource.disabled) return;
-    const selected = checkedSources(), nextProvider = selected.includes('openalex') ? 'openalex' : selected.includes('arxiv') ? 'arxiv' : '';
-    await applyProvider(nextProvider, keyInput.value.trim());
+    await applyProvider(checkedSources(),keyInput.value.trim());
   });
   on(removeKey, 'click', async () => {
     const removed = await credentialRequest({ method: 'DELETE' }, '正在移除…');
@@ -390,12 +420,16 @@ export function initLiveDiscovery(space) {
   renderResults(); renderPagination(); renderQueue();
   let previousSource;
   try { if (sourcePreference) previousSource = window.localStorage.getItem(sourcePreference); } catch {}
-  if (previousSource === 'openalex') {
-    void space.request(credentialURL, { signal: lifecycle.signal }).then(state => {
-      if (lifecycle.signal.aborted || sourceDialog.open || query) return;
-      openAlexConfigured = state.configured === true;
-      if (openAlexConfigured) useProvider('openalex');
-    }).catch(() => {});
+  const preferred=(previousSource||'arxiv,openalex').split(',').filter(id=>Object.hasOwn(providers,id));
+  if(previousSource && preferred.length)selectedSources=preferred;
+  setProviderSelection(selectedSources);renderSource();renderResults();renderPagination();
+  if(space.userId&&preferred.includes('openalex')){
+    void space.request(credentialURL,{signal:lifecycle.signal}).then(state=>{
+      if(lifecycle.signal.aborted||sourceDialog.open)return;
+      openAlexConfigured=state.configured===true;
+      const ids=openAlexConfigured?preferred:['arxiv'];
+      if(ids.join(',')!==selectedSources.join(',')){setProviderSelection(ids);useProvider(ids);}else renderSource();
+    }).catch(()=>{});
   }
   return { destroy() { lifecycle.abort(); request?.abort(); keyRequest?.abort(); unregister?.(); clearTimeout(toastTimer); openAlexConfigured = false; keyInput.value = ''; } };
 }

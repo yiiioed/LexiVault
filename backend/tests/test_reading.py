@@ -1,5 +1,4 @@
 import io
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -7,9 +6,12 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 
-from backend.app import create_app
-from backend.storage import NOTE_HEADER, Registry, StoreError, Workspace, within
-from backend.tests.auth_helpers import sign_in
+from ..app.common.constants import NOTE_HEADER
+from ..app.core.exceptions import StoreError
+from ..app.main import create_app
+from ..app.services.registry_service import Registry
+from ..app.services.workspace_service import Workspace
+from ..app.storage.local_files import within
 
 
 def pdf_bytes(pages=2):
@@ -21,20 +23,11 @@ def pdf_bytes(pages=2):
     return out.getvalue()
 
 
-@pytest.fixture
-def session(tmp_path):
-    app = create_app(tmp_path / "配置")
-    with TestClient(app) as client:
-        token = client.get("/api/session").json()["token"]
-        client.headers["x-lexivault-token"] = token
-        sign_in(client)
-        workspace = client.post("/api/workspaces", json={"name": "中文课题"}).json()
-        base = f"/api/workspaces/{workspace['id']}"
-        yield client, base, app, workspace
-
-
 def upload(client, base, data=None, name="论文.pdf"):
-    response = client.post(base + "/imports", files={"file": (name, pdf_bytes() if data is None else data, "application/pdf")})
+    response = client.post(
+        base + "/imports",
+        files={"file": (name, pdf_bytes() if data is None else data, "application/pdf")},
+    )
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -57,8 +50,16 @@ def test_note_real_file_restart_and_reading_position(session):
     document = upload(client, base)
     path = f"{base}/documents/{document['id']}"
     note = client.get(path + "/note").json()
-    markdown = "## 方法\n自己的理解\n\n[文件第 2 页](paper://" + document["id"] + "?revision=" + document["sha256"] + "&page=2)"
-    saved = client.put(path + "/note", json={"markdown": markdown, "expected_revision": note["revision"]})
+    markdown = (
+        "## 方法\n自己的理解\n\n[文件第 2 页](paper://"
+        + document["id"]
+        + "?revision="
+        + document["sha256"]
+        + "&page=2)"
+    )
+    saved = client.put(
+        path + "/note", json={"markdown": markdown, "expected_revision": note["revision"]}
+    )
     assert saved.status_code == 200
     assert Path(saved.json()["path"]).read_text(encoding="utf-8").endswith(markdown)
     assert client.put(path + "/position", json={"page": 2}).status_code == 200
@@ -74,19 +75,33 @@ def test_external_edit_conflict_copy_and_history(session):
     document = upload(client, base)
     path = f"{base}/documents/{document['id']}"
     note = client.get(path + "/note").json()
-    note = client.put(path + "/note",json={"markdown":"初始笔记","expected_revision":note["revision"]}).json()
+    note = client.put(
+        path + "/note", json={"markdown": "初始笔记", "expected_revision": note["revision"]}
+    ).json()
     note_file = Path(note["path"])
     note_file.write_text(NOTE_HEADER.format(id=document["id"]) + "外部编辑的新内容", encoding="utf-8")
-    rejected = client.put(path + "/note", json={"markdown": "未保存的页面草稿", "expected_revision": note["revision"]})
+    rejected = client.put(
+        path + "/note", json={"markdown": "未保存的页面草稿", "expected_revision": note["revision"]}
+    )
     assert rejected.status_code == 409
     assert note_file.read_text(encoding="utf-8").endswith("外部编辑的新内容")
     assert rejected.json()["current"]["markdown"] == "外部编辑的新内容"
-    copy = client.post(path + "/conflicts", json={"markdown": "未保存的页面草稿", "expected_revision": note["revision"]})
+    copy = client.post(
+        path + "/conflicts", json={"markdown": "未保存的页面草稿", "expected_revision": note["revision"]}
+    )
     assert Path(copy.json()["path"]).read_text(encoding="utf-8") == "未保存的页面草稿"
     new_note = client.get(path + "/note").json()
-    assert client.put(path + "/note", json={"markdown": "后续修改", "expected_revision": new_note["revision"]}).status_code == 200
+    assert (
+        client.put(
+            path + "/note", json={"markdown": "后续修改", "expected_revision": new_note["revision"]}
+        ).status_code
+        == 200
+    )
     history = client.get(path + "/history").json()
-    assert any(client.get(path + "/history/" + version["id"]).json()["markdown"] == "外部编辑的新内容" for version in history)
+    assert any(
+        client.get(path + "/history/" + version["id"]).json()["markdown"] == "外部编辑的新内容"
+        for version in history
+    )
 
 
 def test_external_rename_delete_and_ambiguous_identity(session):
@@ -94,14 +109,19 @@ def test_external_rename_delete_and_ambiguous_identity(session):
     document = upload(client, base)
     path = f"{base}/documents/{document['id']}/note"
     first = client.get(path).json()
-    first=client.put(path,json={"markdown":"初始笔记","expected_revision":first["revision"]}).json()
+    first = client.put(
+        path, json={"markdown": "初始笔记", "expected_revision": first["revision"]}
+    ).json()
     old = Path(first["path"])
     renamed = old.with_name("读后笔记.md")
     old.rename(renamed)
     assert client.get(path).json()["path"] == str(renamed)
     renamed.unlink()
     assert client.get(path).json()["missing"]
-    assert client.put(path, json={"markdown": "旧草稿", "expected_revision": first["revision"]}).status_code == 409
+    assert (
+        client.put(path, json={"markdown": "旧草稿", "expected_revision": first["revision"]}).status_code
+        == 409
+    )
     for name in ["副本甲.md", "副本乙.md"]:
         (renamed.parent / name).write_text(NOTE_HEADER.format(id=document["id"]), encoding="utf-8")
     assert client.get(path).status_code == 409
@@ -111,11 +131,13 @@ def test_only_one_concurrent_save_can_win(tmp_path):
     workspace = Workspace(tmp_path / "workspace")
     doc = workspace.ingest(pdf_bytes(), "paper.pdf", 2)
     original = workspace.note(doc["id"])
+
     def save(text):
         try:
             return workspace.save_note(doc["id"], text, original["revision"])["markdown"]
         except StoreError as error:
             return error.status
+
     with ThreadPoolExecutor(2) as pool:
         results = list(pool.map(save, ["窗口甲", "窗口乙"]))
     assert results.count(409) == 1
@@ -147,24 +169,36 @@ def test_bad_pdf_never_appears_as_imported(session, data):
 
 def test_encrypted_pdf_rejected(session):
     client, base, _, _ = session
-    writer = PdfWriter(); writer.add_blank_page(400, 600); writer.encrypt("password")
-    stream = io.BytesIO(); writer.write(stream)
-    assert client.post(base + "/imports", files={"file": ("secret.pdf", stream.getvalue())}).status_code == 400
+    writer = PdfWriter()
+    writer.add_blank_page(400, 600)
+    writer.encrypt("password")
+    stream = io.BytesIO()
+    writer.write(stream)
+    assert (
+        client.post(base + "/imports", files={"file": ("secret.pdf", stream.getvalue())}).status_code
+        == 400
+    )
 
 
 def test_auth_cross_site_and_history_traversal(session):
     client, base, _, _ = session
-    assert client.post("/api/workspaces", json={"name": "test"}, headers={"origin": "https://evil.example"}).status_code == 403
+    assert (
+        client.post(
+            "/api/workspaces", json={"name": "test"}, headers={"origin": "https://evil.example"}
+        ).status_code
+        == 403
+    )
     assert client.get("/api/session", headers={"sec-fetch-site": "cross-site"}).status_code == 403
     assert client.get("/api/session", headers={"host": "evil.example"}).status_code == 403
     doc = upload(client, base)
     assert client.get(f"{base}/documents/{doc['id']}/history/not-a-hash").status_code == 404
-    with TestClient(create_app(Path(client.get('/api/session').json()['data_dir']))) as unauthenticated:
+    with TestClient(create_app(Path(client.get("/api/session").json()["data_dir"]))) as unauthenticated:
         assert unauthenticated.get("/api/workspaces").status_code == 401
 
 
 def test_paths_and_symlink_boundary(tmp_path):
-    root = tmp_path / "workspace"; root.mkdir()
+    root = tmp_path / "workspace"
+    root.mkdir()
     with pytest.raises(StoreError):
         within(root, "../outside.md")
     with pytest.raises(StoreError):
@@ -176,29 +210,39 @@ def test_file_watch_notifies_external_changes(session):
     doc = upload(client, base)
     note_url = f"{base}/documents/{doc['id']}/note"
     note = client.get(note_url).json()
-    note=client.put(note_url,json={"markdown":"初始笔记","expected_revision":note["revision"]}).json()
+    note = client.put(
+        note_url, json={"markdown": "初始笔记", "expected_revision": note["revision"]}
+    ).json()
     with client.websocket_connect(base + "/events", headers={"origin": "http://testserver"}) as socket:
-        Path(note["path"]).write_text(NOTE_HEADER.format(id=doc["id"]) + "从其他编辑器写入", encoding="utf-8")
+        Path(note["path"]).write_text(
+            NOTE_HEADER.format(id=doc["id"]) + "从其他编辑器写入", encoding="utf-8"
+        )
         message = socket.receive_json()
         assert message["type"] == "workspace_changed"
         assert client.get(note_url).json()["markdown"] == "从其他编辑器写入"
 
+
 def test_reading_links_survive_restart_and_lossy_plan_save(session):
-    from backend.plans import PlanStore
-    from backend.files import FileService
+    from ..app.services.file_service import FileService
+    from ..app.services.plan_service import PlanStore
+
     client, base, app, info = session
     paper = upload(client, base)
     url = f"paper://{paper['id']}?revision={paper['sha256']}&page=2&selection=1,2,3,4"
     markdown = f"[1 · 第 2 页]({url})\n\n> A\\-B\n\n[[组会]]"
-    workspace = app.state.registry.get(info['id'])
-    saved = workspace.save_note(paper['id'], markdown, 'uncreated')
+    workspace = app.state.registry.get(info["id"])
+    saved = workspace.save_note(paper["id"], markdown, "uncreated")
     restarted = Workspace(workspace.root)
-    entry = next(e for e in FileService(restarted).tree()['entries'] if e['kind'] == 'markdown')
-    assert entry['reading_document_id'] == paper['id']
+    entry = next(e for e in FileService(restarted).tree()["entries"] if e["kind"] == "markdown")
+    assert entry["reading_document_id"] == paper["id"]
     store = PlanStore(restarted)
-    plan = next(p for p in store.all() if p['id'] == saved['id'])
-    with pytest.raises(StoreError, match='批注链接'):
-        store.save_batch([dict(plan=plan, expected_revision=plan['revision'], markdown='1 · 第 2 页')], [])
-    assert restarted.note(paper['id'])['markdown'] == markdown
-    store.save_batch([dict(plan=plan, expected_revision=plan['revision'], markdown=markdown + '\n补充')], [])
-    assert restarted.note(paper['id'])['markdown'] == markdown + '\n补充'
+    plan = next(p for p in store.all() if p["id"] == saved["id"])
+    with pytest.raises(StoreError, match="批注链接"):
+        store.save_batch(
+            [dict(plan=plan, expected_revision=plan["revision"], markdown="1 · 第 2 页")], []
+        )
+    assert restarted.note(paper["id"])["markdown"] == markdown
+    store.save_batch(
+        [dict(plan=plan, expected_revision=plan["revision"], markdown=markdown + "\n补充")], []
+    )
+    assert restarted.note(paper["id"])["markdown"] == markdown + "\n补充"

@@ -3,8 +3,11 @@
   let current=null,token='',userId=null,available=false,spaces=[],busy=false,listRequest=null;
   const guards=new Set();
   const menu=document.getElementById('workspace-menu'),trigger=document.getElementById('workspace-selector');
+  function rawRequest(path,options={}){
+    return fetch(path,{credentials:'same-origin',...options,headers:{...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),'X-LexiVault-Token':token,...(userId?{'X-LexiVault-User':userId}:{}),...options.headers}});
+  }
   async function request(path,options={}){
-    const response=await fetch(path,{credentials:'same-origin',...options,headers:{...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),'X-LexiVault-Token':token,...(userId?{'X-LexiVault-User':userId}:{}),...options.headers}});
+    const response=await rawRequest(path,options);
     const data=await response.json();
     if(!response.ok)throw Object.assign(new Error(data.message||'工作空间操作失败。'),{status:response.status});
     return data;
@@ -56,18 +59,10 @@
     listRequest=(async()=>{try{const result=await request('/api/workspaces');if(!Array.isArray(result))throw new Error('工作空间列表无法读取，请重试。');spaces=result;renderMenu();status();}catch(error){status(error.message);}finally{listRequest=null;}})();
     return listRequest;
   }
-  async function history(){
-    if(document.body.dataset.feature==='assistant'||document.getElementById('workspace-shell'))return;
-    const list=document.getElementById('history-list');if(!list)return;
-    list.replaceChildren();if(!current)return;
-    const data=await request(`/api/workspaces/${current.id}/assistant`);
-    for(const chat of data.state.conversations||[]){const link=document.createElement('a');link.className='lv-history-link';link.textContent=chat.title;link.href='home.html?chat='+encodeURIComponent(chat.id);list.append(link);}
-    if(!list.childElementCount){const empty=document.createElement('p');empty.className='lv-history-empty';empty.textContent='还没有对话';list.append(empty);}
-  }
   async function canSwitch(){for(const guard of guards)if(!await guard())return false;return true;}
   async function select(space){
     current=space;if(space&&!spaces.some(item=>item.id===space.id))spaces.push(space);
-    paint();await history().catch(()=>{});window.dispatchEvent(new CustomEvent('lexivault:workspace-changed',{detail:space}));
+    paint();window.dispatchEvent(new CustomEvent('lexivault:workspace-changed',{detail:space}));
   }
   function notifyOtherPages(){try{localStorage.setItem('lexivault.active-workspace.changed',Date.now()+':'+current.id);}catch{}}
   function navigate(){window.location.assign(window.location.pathname);}
@@ -133,9 +128,9 @@
   const ready=(async()=>{
     try{const session=await request('/api/session');token=session.token;userId=session.user_id;if(session.user_id===null)return null;current=await request('/api/workspace/current');available=true;}
     catch{ /* Static previews have no local workspace service. */ }
-    if(current)spaces=[current];paint();await refreshSpaces();await history().catch(()=>{});return current;
+    if(current)spaces=[current];paint();await refreshSpaces();return current;
   })();
-  window.LexiVaultSpace={ready,request,select,switchTo,create,open:openWorkspace,refresh:refreshSpaces,canLeave:canSwitch,addSwitchGuard(guard){guards.add(guard);return()=>guards.delete(guard);},get userId(){return userId;},get current(){return current;},get available(){return available;},get directory(){try{return localStorage.getItem('lexivault.directory.'+(userId?userId+'.':'')+current?.id)||'';}catch{return '';}},set directory(value){try{localStorage.setItem('lexivault.directory.'+(userId?userId+'.':'')+current?.id,value);}catch{}}};
+  window.LexiVaultSpace={ready,request,rawRequest,select,switchTo,create,open:openWorkspace,refresh:refreshSpaces,canLeave:canSwitch,addSwitchGuard(guard){guards.add(guard);return()=>guards.delete(guard);},get userId(){return userId;},get current(){return current;},get available(){return available;},get directory(){try{return localStorage.getItem('lexivault.directory.'+(userId?userId+'.':'')+current?.id)||'';}catch{return '';}},set directory(value){try{localStorage.setItem('lexivault.directory.'+(userId?userId+'.':'')+current?.id,value);}catch{}}};
   window.addEventListener('lexivault:account-ended',()=>{current=null;spaces=[];available=false;paint();document.getElementById('history-list')?.replaceChildren();});
   window.addEventListener('storage',async event=>{
     if(event.key!=='lexivault.active-workspace.changed')return;

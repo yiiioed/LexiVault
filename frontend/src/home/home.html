@@ -52,14 +52,41 @@
     <button class="lv-sidebar-scrim" id="sidebar-scrim" type="button" aria-label="关闭侧边栏" hidden></button>
     <!-- shared-sidebar -->
 
+    <aside class="chat-sidebar" id="chat-sidebar" aria-label="科研对话列表">
+      <header class="chat-sidebar-heading"><h1>科研智能体</h1><div class="topbar-right"><span class="local-mode"><i class="status-dot" aria-hidden="true"></i>本地模式</span><button class="icon-button help-button" type="button" id="help-button" aria-label="使用帮助" aria-controls="help-dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button></div></header>
+      <div class="chat-actions">
+        <button type="button" class="chat-create" id="new-chat">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+          新建对话
+        </button>
+        <button class="icon-button chat-drawer-button" type="button" popovertarget="chat-sidebar" popovertargetaction="hide" aria-label="关闭对话列表">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <div class="project-heading"><h2>项目</h2><button id="add-project" type="button" aria-label="创建项目" title="创建项目">＋</button></div>
+      <div id="project-list" aria-label="当前工作空间的项目"></div>
+      <h2 id="history-heading">最近对话</h2>
+      <div id="history-list" aria-labelledby="history-heading"></div>
+    </aside>
+    <dialog id="project-dialog" class="workspace-dialog" aria-labelledby="project-heading">
+      <form id="project-form">
+        <header><h2 id="project-heading">创建项目</h2><button type="button" data-close-dialog aria-label="关闭项目设置">×</button></header>
+        <label>项目名称<input name="name" maxlength="100" placeholder="默认使用所选文件或文件夹的名称" required></label>
+        <label>引用范围<input type="search" name="search" placeholder="查找文件或文件夹"></label>
+        <div id="project-tree" aria-label="工作空间文件目录"></div>
+        <p id="project-selected"></p><p id="project-error" role="status"></p>
+        <footer><button type="button" id="project-remove">删除项目</button><button type="submit" class="panel-primary">保存项目</button></footer>
+      </form>
+    </dialog>
+
     <div class="workspace-main" data-sidebar-main>
-      <header class="workspace-topbar"><div class="topbar-left"><button class="icon-button mobile-menu" id="nav-open" type="button" aria-label="展开导航" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button><p class="breadcrumb"><span>科研智能体</span><span class="breadcrumb-separator" aria-hidden="true">/</span><span id="conversation-title">新对话</span></p></div><div class="topbar-right"><span class="local-mode"><i class="status-dot" aria-hidden="true"></i>本地模式</span><span class="topbar-divider" aria-hidden="true"></span><button class="icon-button help-button" type="button" id="help-button" aria-label="使用帮助" aria-controls="help-dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button></div></header>
+      <header class="workspace-topbar"><div class="topbar-left"><button class="icon-button mobile-menu" id="nav-open" type="button" aria-label="展开导航" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button><button class="icon-button chat-drawer-button" type="button" popovertarget="chat-sidebar" aria-label="打开对话列表" title="打开对话列表"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg></button><p class="breadcrumb"><span id="conversation-title">新对话</span></p></div></header>
       <main class="research-main" id="main-content">
         <div class="conversation-scroll" id="conversation-scroll">
           <div class="research-heading"><p class="research-eyebrow">RESEARCH WITH EVIDENCE</p><h1><span>让每个想法</span><span class="hero-comma">，</span><span>都有据可循</span><span class="hero-period">。</span></h1><div class="scope-row"><div class="popover-anchor"><button class="scope-button" id="scope-button" type="button" aria-expanded="false" aria-controls="scope-menu"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span id="scope-label">范围：选择工作空间</span><svg class="icon selector-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><div class="scope-popover popover" id="scope-menu" role="menu" aria-label="回答范围" hidden><p class="popover-label">仅在你选择的范围内寻找证据</p><button class="popover-item" role="menuitemradio" aria-checked="true" type="button" data-scope="vault"><span>当前知识库</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></button><button class="popover-item" role="menuitemradio" aria-checked="false" type="button" data-scope="selected"><span>已选文献</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></button></div></div><p class="scope-caption">仅依据所选资料回答</p></div></div>
           <section class="conversation" id="conversation" aria-label="科研对话" aria-live="polite" aria-relevant="additions text"><p class="empty-conversation">请先打开工作空间，开始你的研究。</p></section>
         </div>
-        <div class="composer-dock"><form class="composer-box" id="composer-form"><div class="context-list" id="context-list" aria-label="已选研究文献"></div><label class="sr-only" for="question">你的研究问题</label><textarea id="question" name="question" rows="1" maxlength="12000" placeholder="继续追问，或提出新的研究问题…" enterkeyhint="send"></textarea><div class="composer-bottom"><div class="popover-anchor model-control"><button class="model-selector" id="model-button" type="button" aria-expanded="false" aria-controls="model-menu"><span id="model-label">本地模型</span><svg class="icon selector-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><div class="model-popover popover" id="model-menu" role="menu" aria-label="模型选择" hidden><p class="popover-label">选择回答模型</p><button class="popover-item" role="menuitemradio" aria-checked="true" type="button" data-model="local"><span>本地模型</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></button><p class="popover-hint" id="model-hint">当前尚未连接模型服务</p></div></div><div class="send-group"><button class="send-button" id="send-button" type="submit" aria-label="发送研究问题"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button><span class="send-hint">Enter 发送</span></div></div></form><p class="composer-note">基于原文证据回答 <span aria-hidden="true">·</span> 重要结论请核验出处</p></div>
+        <div class="composer-dock"><form class="composer-box" id="composer-form"><div class="context-list" id="context-list" aria-label="已选研究文献"></div><label class="sr-only" for="question">你的研究问题</label><textarea id="question" name="question" rows="1" maxlength="12000" placeholder="继续追问，或提出新的研究问题…" enterkeyhint="send"></textarea><div class="composer-bottom"><div class="popover-anchor model-control"><button class="model-selector" id="model-button" type="button" aria-expanded="false" aria-controls="model-menu"><span id="model-label">配置模型</span><svg class="icon selector-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><div class="model-popover popover" id="model-menu" role="menu" aria-label="模型选择" hidden></div></div><div class="send-group"><button class="send-button" id="send-button" type="submit" aria-label="发送研究问题"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button><span class="send-hint">Enter 发送</span></div></div></form><p class="composer-note">基于原文证据回答 <span aria-hidden="true">·</span> 重要结论请核验出处</p></div>
       </main>
     </div>
   </div>

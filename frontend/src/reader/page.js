@@ -5,7 +5,7 @@ export function readerPage(){
   <nav class="reader-mobile-tabs" aria-label="阅读面板"><button id="nav-open" type="button" class="s-icon-button" aria-label="展开导航" aria-controls="sidebar" aria-expanded="false">${icon('menu')}</button><button data-reader-pane="list" type="button">论文目录</button><button data-reader-pane="paper" type="button" aria-pressed="true">论文原文</button><button data-reader-pane="note" type="button">阅读笔记</button></nav>
   <div class="reader-columns">
    <aside id="reader-library" class="reader-library" aria-label="当前工作空间的论文目录">
-    <div class="reader-pane-heading"><h1>文献阅读</h1><div class="reader-library-actions"><button type="button" id="reader-new-folder" aria-label="新建文件夹" title="新建文件夹" disabled>${icon('folder')}<span aria-hidden="true">+</span></button><button type="button" id="reader-refresh" aria-label="刷新论文目录" title="刷新论文目录">${icon('redo')}</button><button type="button" id="reader-import-open" aria-label="导入 PDF" title="导入 PDF">${icon('upload')}</button></div></div>
+    <div class="reader-pane-heading"><h1>文献阅读</h1><div class="reader-library-actions"><button type="button" id="reader-new-folder" aria-label="新建文件夹" title="新建文件夹" disabled>${icon('folder')}<span aria-hidden="true">+</span></button><button type="button" id="reader-import-open" aria-label="导入 PDF" title="导入 PDF">${icon('upload')}</button></div></div>
     <div class="reader-search-field">${icon('search')}<label class="s-sr-only" for="reader-search">查找文件夹或论文</label><input id="reader-search" type="search" placeholder="查找文件夹或论文…"></div>
     <div class="reader-tree-heading"><button type="button" id="reader-tree-root" title="选择工作空间根目录">${icon('folder')}<span id="reader-tree-name">工作空间</span></button><span id="reader-count">0 篇</span></div>
     <nav id="reader-documents" class="reader-documents" aria-label="论文文件夹与 PDF"><p class="reader-tree-empty">从侧栏选择工作空间，开始阅读。</p></nav>
@@ -18,9 +18,8 @@ export function readerPage(){
    </section>
    <aside id="reader-notes" class="reader-notes" aria-label="当前论文的阅读笔记">
     <div class="reader-pane-heading"><h2>阅读笔记</h2><button type="button" id="reader-note-settings-open" aria-label="笔记文件设置" title="笔记文件设置">${icon('more')}</button></div>
-    <div class="reader-note-context"><span>关联当前文献</span><p id="reader-note-document" title="">尚未选择论文</p></div>
     <div id="reader-conflict" class="reader-conflict" role="alert" hidden><strong>笔记已变化，当前草稿仍保留</strong><p id="reader-conflict-message"></p><button id="reader-keep-copy" type="button">保存草稿副本并载入本地版</button><button id="reader-reload" type="button">载入本地版</button><button id="reader-export-draft" type="button">下载当前草稿</button></div>
-    <div class="reader-note-tools" id="reader-note-tools" role="toolbar" aria-label="笔记格式"><button type="button" data-note-format="heading" title="标题">标题</button><button type="button" data-note-format="bold" title="加粗"><b>B</b></button><button type="button" data-note-format="highlight" title="高亮">高亮</button><button type="button" data-note-format="list" title="列表">${icon('list')}</button><button type="button" id="reader-cite">引用本页</button><button type="button" id="reader-excerpt">摘录选文</button></div>
+    <div class="reader-note-tools" id="reader-note-tools" role="toolbar" aria-label="笔记格式"><button type="button" data-note-format="heading" title="标题">标题</button><button type="button" data-note-format="bold" title="加粗"><b>B</b></button><button type="button" data-note-format="highlight" title="高亮">高亮</button><button type="button" data-note-format="list" title="列表">${icon('list')}</button><button type="button" id="reader-cite">引用本页</button></div>
     <div id="reader-note-live"></div>
     <div class="reader-note-footer"><span id="reader-note-status" role="status" aria-live="polite">尚未选择论文</span><div><button type="button" id="reader-save" disabled>保存</button><button type="button" id="reader-history" disabled>历史</button></div></div>
    </aside>

@@ -5,7 +5,7 @@ const providerIds = new Set(PROVIDERS.map(p => p.id));
 const paperIds = {has: id => EXAMPLE_PAPERS.some(p => p.id === id)};
 const text = (v, n = 500) => typeof v === 'string' ? v.slice(0, n) : '';
 export function initialState() {
-  return { version: 1, sources: ['semantic', 'crossref', 'arxiv'], modes: Object.fromEntries(PROVIDERS.map(p => [p.id, p.modes[0][0]])), download: { path: '', platform: 'windows', layout: 'source-year', filename: 'title-year', metadataFallback: true }, filters: { query: '', from: 2021, to: 2026, types: ['article', 'review', 'preprint'], oa: false, sort: 'relevance' }, pageSize: 10, queue: [] };
+  return { version: 1, sources: ['semantic', 'crossref', 'arxiv'], modes: Object.fromEntries(PROVIDERS.map(p => [p.id, p.modes[0][0]])), download: { path: '', platform: 'windows', layout: 'source-year', filename: 'title-year', metadataFallback: true }, filters: { query: '', from: 2021, to: 2026, pdf: false, oa: false, sort: 'relevance' }, pageSize: 10, queue: [] };
 }
 export function restoreState(raw) {
   const d = initialState();
@@ -25,8 +25,7 @@ export function restoreState(raw) {
     d.filters.query = text(f.query, 300);
     if (Number.isInteger(f.from) && f.from >= 1900 && f.from <= 2100) d.filters.from = f.from;
     if (Number.isInteger(f.to) && f.to >= d.filters.from && f.to <= 2100) d.filters.to = f.to;
-    if (Array.isArray(f.types)) d.filters.types = [...new Set(f.types.filter(v => ['article', 'review', 'preprint'].includes(v)))];
-    d.filters.oa = f.oa === true;
+    d.filters.oa = f.oa === true; d.filters.pdf = f.pdf === true;
     if (['relevance', 'newest', 'oldest', 'title'].includes(f.sort)) d.filters.sort = f.sort;
   }
   if (d.filters.to < d.filters.from) d.filters.to = d.filters.from;
@@ -57,22 +56,11 @@ export function validatePath(path) {
 }
 export function resultsFor(state) {
   const f = state.filters, terms = f.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  let results = EXAMPLE_PAPERS.filter(p => p.sources.some(id => state.sources.includes(id)) && p.year >= f.from && p.year <= f.to && f.types.includes(p.type) && (!f.oa || p.oa) && terms.every(term => (p.title + ' ' + p.summary + ' ' + p.search).toLowerCase().includes(term)));
+  let results = EXAMPLE_PAPERS.filter(p => p.sources.some(id => state.sources.includes(id)) && p.year >= f.from && p.year <= f.to && (!f.pdf || p.pdf_available === true) && (!f.oa || p.oa) && terms.every(term => (p.title + ' ' + p.summary + ' ' + p.search).toLowerCase().includes(term)));
   if (f.sort === 'newest') results.sort((a, b) => b.year - a.year);
   if (f.sort === 'oldest') results.sort((a, b) => a.year - b.year);
   if (f.sort === 'title') results.sort((a, b) => a.title.localeCompare(b.title));
   return results;
-}
-// A facet ignores its own year restriction, while respecting all other filters.
-// Include empty years so the histogram and both slider handles share one scale.
-export function yearDistribution(state, bounds = {}) {
-  const defaults = initialState().filters;
-  const min = Math.max(1900, Math.min(bounds.min ?? defaults.from, defaults.from, state.filters.from, ...EXAMPLE_PAPERS.map(p => p.year)));
-  const max = Math.min(2100, Math.max(bounds.max ?? defaults.to, defaults.to, state.filters.to, ...EXAMPLE_PAPERS.map(p => p.year)));
-  const matches = resultsFor({ ...state, filters: { ...state.filters, from: 1900, to: 2100 } });
-  const counts = new Map();
-  for (const paper of matches) counts.set(paper.year, (counts.get(paper.year) || 0) + 1);
-  return { min, max, bins: Array.from({ length: max - min + 1 }, (_, i) => ({ year: min + i, count: counts.get(min + i) || 0 })) };
 }
 // Pagination stays in the front end. Clamp the page after the result set shrinks.
 export function paginateResults(results, requestedPage = 1, requestedSize = 10) {

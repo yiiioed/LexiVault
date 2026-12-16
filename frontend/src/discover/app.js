@@ -142,10 +142,6 @@ export function initDiscovery() {
     state.download = values; const persisted = saveState(); q('#download-config-dialog').close(); notify(persisted ? '下载路径配置已保存，未创建目录或写入文件。' : '下载路径在本页生效，浏览器未能保存设置。');
   });
   function renderFacets() {
-    const f = state.filters;
-    q('#filter-type-summary').textContent = f.types.length === 3 ? '全部' : `已选 ${f.types.length} 项`;
-    const typeResults = resultsFor({ ...state, filters: { ...f, types: ['article', 'review', 'preprint'] } });
-    for (const el of all('[data-type-count]')) el.textContent = String(typeResults.filter(p => p.type === el.dataset.typeCount).length);
     yearFilter.render();
   }
   function renderPagination(paging) {
@@ -186,13 +182,13 @@ export function initDiscovery() {
     const error = valid ? '' : '请使用 1900—2100 之间的年份，结束年份不能早于起始年份。';
     q('#discovery-year-error').textContent = error; q('#discovery-year-error').hidden = !error;
     if (!valid) { q('#discovery-status').textContent = error; q('#discovery-year-precision').open = true; return false; }
-    state.filters = { query: q('#discovery-query').value.trim(), from, to, types: all('[data-paper-type]:checked').map(input => input.value), oa: q('#filter-open-access').checked, sort: q('#discovery-sort').value };
+    state.filters = { query: q('#discovery-query').value.trim(), from, to, oa: q('#filter-open-access').checked, pdf: q('#filter-has-pdf').checked, sort: q('#discovery-sort').value };
     q('#discovery-status').textContent = '已按条件筛选检索结果；未向文献网站发起请求。'; saveState(); renderResults({ resetPage: true, resetScroll: true }); return true;
   }
   function reflectFilters() {
     const f = state.filters; q('#discovery-query').value = f.query;
     q('#discovery-year-from').value = f.from; q('#discovery-year-to').value = f.to; q('#discovery-sort').value = f.sort; q('#filter-open-access').checked = f.oa;
-    for (const input of all('[data-paper-type]')) input.checked = f.types.includes(input.value);
+    q('#filter-has-pdf').checked = !!f.pdf;
     for (const input of all('[data-source-enable]')) input.checked = state.sources.includes(input.value);
     q('#discovery-page-size').value = String(state.pageSize);
   }
@@ -216,7 +212,7 @@ export function initDiscovery() {
     q(`[data-result-page="${currentPage}"][aria-current]`)?.focus({ preventScroll: true });
   });
   on(q('#discovery-search-form'), 'submit', event => { event.preventDefault(); if (readFilters()) selectWorkspacePanel('results'); });
-  for (const el of all('[data-paper-type],#filter-open-access,#discovery-sort,#discovery-year-from,#discovery-year-to')) on(el, 'change', readFilters);
+  for (const el of all('#filter-has-pdf,#filter-open-access,#discovery-sort,#discovery-year-from,#discovery-year-to')) on(el, 'change', readFilters);
   function updateSourceSelectionCount() { q('#source-selection-count').textContent = `已选 ${all('[data-source-enable]:checked').length} 个`; }
   for (const input of all('[data-source-enable]')) on(input, 'change', updateSourceSelectionCount);
   on(q('#reset-discovery-filters'), 'click', () => { state.filters = initialState().filters; yearFilter.resetDomain(); reflectFilters(); readFilters(); });

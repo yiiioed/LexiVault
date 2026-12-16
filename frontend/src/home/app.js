@@ -5,12 +5,24 @@
    }.
    Navigation can be handled by preventing the cancelable lexivault:navigate event.
    This view never invents a live model response or an original-paper excerpt. */
+import { renderAnswer } from './answer-markdown.js';
+import { projectDisplayName, projectSidebar, removeConversations } from './projects.js';
+import { showProjectSources } from './project-citations.js';
+
 (async () => {
   'use strict';
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
   const root = document.documentElement;
   const shell = $('#workspace-shell');
+  const chatSidebar = $('#chat-sidebar');
+  const narrowView = window.matchMedia('(max-width: 1024px)');
+  function updateChatLayout() {
+    if (narrowView.matches) chatSidebar.setAttribute('popover', 'auto');
+    else chatSidebar.removeAttribute('popover');
+  }
+  updateChatLayout();
+  narrowView.addEventListener?.('change', updateChatLayout);
   const demoMarkup = $('#conversation').innerHTML;
   const fileHandles = new Map();
   const issuedURLs = new Set();
@@ -27,7 +39,7 @@
   const scopeKey = 'lexivault.assistant.' + (spaceClient?.userId ? spaceClient.userId+'.' : '') + (space?.id || 'unselected');
   let serverVersion = 0, savingState = Promise.resolve(), saveError = false, saveSequence = 0;
   const seedDocuments = [];
-  const initialState = () => ({version:1,activeId:null,workspaceName:space?.name || '选择工作空间',scope:'vault',modelId:'local',context:[],documents:[],notes:[],conversations:[]});
+  const initialState = () => ({version:1,activeId:null,workspaceName:space?.name || '选择工作空间',scope:'vault',modelId:'local',context:[],documents:[],notes:[],conversations:[],projects:[],chatProjects:{},projectSources:{}});
   function readSaved() { try { return JSON.parse(localStorage.getItem(scopeKey)); } catch (_) { return null; } }
   function validState(value) {
     if (!value || value.version !== 1 || !Array.isArray(value.conversations) || !Array.isArray(value.documents) || !Array.isArray(value.notes)) return false;
@@ -45,11 +57,14 @@
     return {
       version:1, activeId:value.conversations.some(c=>c.id===value.activeId)?value.activeId:value.conversations[0]?.id || null,
       workspaceName:typeof value.workspaceName==='string'?value.workspaceName.slice(0,80):fallback.workspaceName,
+      projects:(Array.isArray(value.projects)?value.projects:[]).filter(p=>p && typeof p.id==='string' && typeof p.path==='string' && typeof p.name==='string' && ['folder','markdown','pdf'].includes(p.kind))
+        .map(p=>({...p,name:projectDisplayName(p.name)})),
+      chatProjects:{...value.chatProjects}, projectSources:{...value.projectSources},
       scope:value.scope==='selected'?'selected':'vault',modelId:typeof value.modelId==='string'?value.modelId:'local',
       context:[...new Set((Array.isArray(value.context)?value.context:fallback.context).filter(id=>value.documents.some(d=>d.id===id)))].slice(0,30),
       documents:value.documents.map(d=>({id:d.id,title:d.title,shortTitle:typeof d.shortTitle==='string'?d.shortTitle.slice(0,100):d.title,source:d.source,kind:['pdf','md','txt'].includes(d.kind)?d.kind:'pdf',size:Number(d.size)||0,lastModified:Number(d.lastModified)||0,keywords:typeof d.keywords==='string'?d.keywords.slice(0,300):''})),
       notes:value.notes.map(n=>({id:n.id,title:n.title,content:n.content})),
-      conversations:value.conversations.map(c=>({id:c.id,title:c.title,demo:c.demo===true&&c.id==='seed-comparison',liked:!!c.liked,messages:c.messages.map(m=>({id:m.id,role:m.role,text:m.text,service:!!m.service,citations:Array.isArray(m.citations)?m.citations.filter(id=>value.documents.some(d=>d.id===id)):[]}))}))
+      conversations:value.conversations.map(c=>({id:c.id,title:c.title,demo:c.demo===true&&c.id==='seed-comparison',liked:!!c.liked,messages:c.messages.map(m=>({id:m.id,role:m.role,text:m.text,service:!!m.service,...(m.role==='assistant'&&typeof m.model==='string'?{model:m.model.slice(0,256)}:{}),citations:Array.isArray(m.citations)?m.citations.filter(id=>value.documents.some(d=>d.id===id)):[]}))}))
     };
   }
   let state = initialState();
@@ -65,6 +80,14 @@
   }
   state.workspaceName=space?.name || '选择工作空间';
   const conversation = () => state.conversations.find(c=>c.id===state.activeId);
+  const activeProject = () => state.projects.find(p=>p.id===state.chatProjects[state.activeId]);
+  function projectActionBlocked() {
+    if (busy) toast('请先结束当前回答。');
+    else if (saveError) toast('工作空间尚未保存。请刷新页面，点击“合并恢复草稿”后重试。');
+    return busy || saveError;
+  }
+  const projectPane = projectSidebar({state:()=>state,space,client:spaceClient,blocked:projectActionBlocked,
+    save,render:renderAll,conversationRow,newChat:newConversation,newProjectId:uid,icon,itemLabel,toast});
   function save() {
     if (!space || saveError) { toast(space?'对话未保存，请保留草稿并刷新重试。':'请先在文献阅读页打开工作空间。'); return false; }
     const snapshot=JSON.parse(JSON.stringify(state));
@@ -96,7 +119,7 @@
   function setTheme(theme) {window.LexiVaultSidebar.setTheme(theme);}
   function closePopovers(returnFocus=false) {
     $$('.popover').forEach(node=>{node.hidden=true;});
-    $$('[aria-expanded="true"]').filter(node=>node.getAttribute('aria-controls')!=='sidebar'&&!node.hasAttribute('data-sidebar-toggle')).forEach(node=>{node.setAttribute('aria-expanded','false');if(returnFocus)node.focus();});
+    $$('[aria-expanded="true"]').filter(node=>(node.hasAttribute('data-history-menu')||!node.closest('#project-list,#project-tree'))&&node.getAttribute('aria-controls')!=='sidebar'&&!node.hasAttribute('data-sidebar-toggle')).forEach(node=>{node.setAttribute('aria-expanded','false');if(returnFocus)node.focus();});
     $$('.history-menu').forEach(node=>node.remove());
   }
   function bindPopover(buttonId,menuId) {
@@ -105,18 +128,28 @@
     trigger.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();closePopovers();menu.hidden=false;trigger.setAttribute('aria-expanded','true');menu.querySelector('button,a')?.focus();}});
     menu.addEventListener('keydown',event=>{if(!['ArrowDown','ArrowUp'].includes(event.key))return;const nodes=[...menu.querySelectorAll('button:not(:disabled),a')];const index=nodes.indexOf(document.activeElement);event.preventDefault();nodes[(index+(event.key==='ArrowDown'?1:-1)+nodes.length)%nodes.length]?.focus();});
   }
-  function closeSidebar(returnFocus=false) {window.LexiVaultSidebar.closeMobile(returnFocus);}
+  function closeSidebar(returnFocus=false) {
+    if (chatSidebar.hasAttribute('popover')) chatSidebar.hidePopover();
+    window.LexiVaultSidebar.closeMobile(returnFocus);
+  }
 
+  function itemLabel(text) { return el('span','chat-item-label',text); }
   function renderHistory() {
+    projectPane.paint();
     const list=$('#history-list');list.replaceChildren();
     if(!state.conversations.length)list.append(el('p','lv-history-empty','还没有对话'));
-    state.conversations.forEach(item=>{
+    state.conversations.forEach(item=>list.append(conversationRow(item)));
+  }
+  function conversationRow(item) {
       const row=el('div',`history-row${item.id===state.activeId?' is-selected':''}`);
-      const title=button(item.title,'history-title',()=>selectConversation(item.id));title.dataset.conversation=item.id;title.title=item.title;
+      const title=button('','history-title',()=>selectConversation(item.id));title.dataset.conversation=item.id;
+      title.append(itemLabel(item.title));
+      const project=state.projects.find(p=>p.id===state.chatProjects[item.id]);
+      title.title=project ? project.name+' / '+item.title : item.title;
       if(item.id===state.activeId)title.setAttribute('aria-current','true');
       const more=button('','history-more icon-button',event=>{event.stopPropagation();historyMenu(item,row,more);});more.dataset.historyMenu=item.id;more.setAttribute('aria-label',`${item.title}的更多选项`);more.setAttribute('aria-expanded','false');more.append(icon('more'));
-      row.append(title,more);list.append(row);
-    });
+      row.append(title,more);
+      return row;
   }
   function historyMenu(item,row,trigger) {
     const open=!row.querySelector('.history-menu');closePopovers();if(!open)return;
@@ -124,17 +157,29 @@
     const menu=el('div','popover history-menu');
     menu.append(button('重命名','popover-item',()=>{renameId=item.id;$('#rename-input').value=item.title;closePopovers();$('#rename-dialog').showModal();$('#rename-input').focus();}),button('删除对话','popover-item',()=>{
       if(busy&&item.id===state.activeId){toast('请先停止当前回答。');return;}
-      state.conversations=state.conversations.filter(c=>c.id!==item.id);
-      if(state.activeId===item.id)state.activeId=state.conversations[0]?.id || null;
-      // New workspaces stay empty until the user creates a conversation.else{save();renderAll();}
+      removeConversations(state, new Set([item.id]));
+      save();renderAll();
     }));row.append(menu);
+    if (row.closest('.project-threads') && menu.showPopover) {
+      menu.setAttribute('popover','manual');
+      menu.showPopover();
+      const anchor=trigger.getBoundingClientRect();
+      menu.style.left=Math.max(4,anchor.right-menu.offsetWidth)+'px';
+      menu.style.top=(anchor.bottom+menu.offsetHeight<=innerHeight ? anchor.bottom : anchor.top-menu.offsetHeight)+'px';
+      return;
+    }
+    const bounds = row.closest('#history-list,#project-list').getBoundingClientRect();
+    if (menu.getBoundingClientRect().bottom > bounds.bottom && row.getBoundingClientRect().top - bounds.top >= menu.offsetHeight) {
+      menu.classList.add('opens-above');
+    }
   }
-  function newConversation(focus=true) {
+  function newConversation(focus=true,projectId=null) {
     if(!space){toast('请先在文献阅读页打开工作空间。');return;}
     if(busy){toast('请先停止当前回答。');return;}
     const item={id:uid(),title:'新对话',demo:false,messages:[],liked:false};
+    if(projectId) state.chatProjects[item.id]=projectId;
     state.conversations.unshift(item);state.conversations=state.conversations.slice(0,100);state.activeId=item.id;
-    $('#question').value='';resizeQuestion();save();renderAll();closeSidebar();if(focus)$('#question').focus();
+    $('#question').value='';resizeQuestion();save();renderAll();$('#history-list').scrollTop=0;closeSidebar();if(focus)$('#question').focus();
   }
   function selectConversation(id) {
     if(busy){toast('请先停止当前回答，再切换对话。');return;}
@@ -156,13 +201,30 @@
     current.messages.forEach(message=>{
       if(message.role==='user'){const node=el('div','message user-message');node.append(el('p','',message.text));container.append(node);return;}
       const article=el('article',`message assistant-message dynamic-message${message.service?' service-message':''}`);article.dataset.messageId=message.id;article.append(icon('logo','assistant-mark'));
-      const body=el('div','assistant-body');body.append(el('p','assistant-name','LexiVault'));
-      const content=el('div','answer-content',message.text);body.append(content);
+      const body=el('div','assistant-body');body.append(el('p','assistant-name',message.model || 'LexiVault'));
+      const content=el('div','answer-content');
+      if (message.service && !message.model) content.textContent = message.text;
+      else renderAnswer(content, message.text);
+      body.append(content);
+      showProjectSources(body,content,state.projectSources[message.id],async (index,page)=>{
+        const source=state.projectSources[message.id][index];
+        try {
+          await savingState;
+          if(saveError)throw new Error('请先保存这条回答，再打开来源。');
+          const result=await spaceClient.request('/api/workspaces/'+space.id+'/assistant/sources/'+encodeURIComponent(message.id)+'/'+index);
+          if(result.changed || result.missing){
+            toast((result.missing?'来源文件已移走。':'来源文件已更新。')+(source.excerpt?' 当时的摘录：'+source.excerpt:''));
+            return;
+          }
+          if(result.document) location.href='reader.html?document='+encodeURIComponent(result.document)+'&sourcePage='+(page || 1);
+          else location.href='plans.html?file='+encodeURIComponent(source.path);
+        } catch(error){toast(error.message);}
+      });
       if(message.citations?.length){const citations=el('div','citation-list');message.citations.forEach((id,index)=>{const doc=state.documents.find(d=>d.id===id);if(!doc)return;const chip=button('','citation-chip',()=>showSource(id));chip.append(icon('file'),el('span','',`[${index+1}] ${doc.title}`));citations.append(chip);});body.append(citations);}
-      if(!message.service){const actions=el('div','answer-actions');const copy=button('','icon-button',()=>copyAnswer(article));copy.setAttribute('aria-label','复制回答');copy.append(icon('copy'));actions.append(copy);body.append(actions);}
+      if(!message.service){const actions=el('div','answer-actions');const copy=button('','icon-button',()=>copyAnswer(article,message.text));copy.setAttribute('aria-label','复制回答');copy.append(icon('copy'));actions.append(copy);body.append(actions);}
       article.append(body);container.append(article);
     });
-    if(!current.demo&&!current.messages.length)container.append(el('p','empty-conversation','从一个研究问题开始。明确资料范围，再把你的疑问交给 LexiVault。'));
+    if(!current.demo&&!current.messages.length)container.append(el('p','empty-conversation','从一个研究问题开始。'));
     const like=$('[data-like-answer]');if(like)like.setAttribute('aria-pressed',String(current.liked));
   }
   function renderScope() {
@@ -175,29 +237,164 @@
     const items=Array.isArray(extra)?extra.filter(m=>typeof m.id==='string'&&typeof m.label==='string').slice(0,20):[];
     return [{id:'local',label:'本地模型',online:false},...items.filter(m=>m.id!=='local')];
   }
+  const modelSettings = window.LexiVaultModels;
+  let selecting = false;
+  let streaming = false;
+  function remoteModels() {
+    return (modelSettings?.catalog.providers || []).filter(p => p.enabled).flatMap(p =>
+      p.models.filter(m => m.enabled).map(m => ({id:m.id,label:m.model_id,provider:p.name,online:true})));
+  }
+  function selectedRemote() {
+    return remoteModels().find(m => m.id === modelSettings.catalog.selected);
+  }
   function renderModels() {
-    const models=modelOptions();if(!models.some(m=>m.id===state.modelId))state.modelId='local';
-    const selected=models.find(m=>m.id===state.modelId);$('#model-label').textContent=selected.label;
-    const menu=$('#model-menu');menu.querySelectorAll('[data-model]').forEach(node=>node.remove());
-    const hint=$('#model-hint');hint.textContent=typeof window.lexivaultWorkspace?.ask==='function'?'使用当前配置的模型回答':'当前尚未连接模型服务';
-    models.forEach(model=>{const item=button('','popover-item',()=>{if(busy){toast('请在当前回答结束后切换模型。');return;}state.modelId=model.id;save();renderModels();closePopovers();});item.dataset.model=model.id;item.setAttribute('role','menuitemradio');item.setAttribute('aria-checked',String(model.id===state.modelId));item.append(el('span','',model.label),icon('check'));menu.insertBefore(item,hint);});
-    const mode=$('.local-mode');mode.replaceChildren(el('i','status-dot'),document.createTextNode(selected.online?'在线模式':'本地模式'));
+    const remote = remoteModels();
+    const adapter = typeof window.lexivaultWorkspace?.ask === 'function';
+    const models = remote.length ? remote : adapter ? modelOptions() : [];
+    const selected = selectedRemote() || (!remote.length && models.find(m => m.id === state.modelId));
+    const trigger = $('#model-button');
+    trigger.disabled = busy || selecting;
+    $('#model-label').textContent = selected?.label || (models.length ? '选择模型' : '配置模型');
+    trigger.title = selected?.provider ? selected.provider + ' · ' + selected.label : $('#model-label').textContent;
+    const menu = $('#model-menu');
+    menu.replaceChildren();
+    let group = '';
+    for (const model of models) {
+      if (group !== model.provider) {
+        group = model.provider;
+        menu.append(el('p','popover-label',group || '选择回答模型'));
+      }
+      const item = button('','popover-item',async () => {
+        if (busy || selecting) return;
+        closePopovers();
+        selecting = true;
+        trigger.disabled = true;
+        try {
+          if (model.provider) await modelSettings.select(model.id);
+          else { state.modelId = model.id; save(); }
+        } catch (error) {
+          toast(error.message);
+          await modelSettings.load().catch(() => {});
+        } finally { selecting = false; renderModels(); }
+      });
+      item.dataset.model = model.id;
+      item.title = model.label;
+      item.setAttribute('role','menuitemradio');
+      item.setAttribute('aria-checked',String(model.id === selected?.id));
+      item.append(el('span','',model.label),icon('check'));
+      menu.append(item);
+    }
+    menu.append(button('管理模型','popover-item manage-models',() => { closePopovers(); modelSettings.open(); }));
+    const online = !!selected?.provider;
+    $('.local-mode').replaceChildren(el('i','status-dot'),document.createTextNode(selected?.online ? '在线模式' : '本地模式'));
+    $('#scope-button').parentElement.hidden = online;
+    $('#context-list').hidden = online;
+    $('.scope-caption').textContent = online ? '仅使用本次对话，不读取工作空间文件' : '仅依据所选资料回答';
+    $('.composer-note').textContent = online
+      ? '将问题和本对话历史文字发送至 ' + selected.provider + ' · 不上传文件'
+      : '基于原文证据回答 · 重要结论请核验出处';
+    const project=activeProject();
+    if(project){
+      $('#scope-button').parentElement.hidden=true;
+      $('#context-list').hidden=true;
+      $('.scope-caption').textContent='引用范围 · '+(project.path || space.name);
+      $('.composer-note').textContent=online ? project.name+' · 使用 '+selected.provider+' 回答项目问题' : '选择模型后即可引用项目资料';
+    }
+  }
+  async function streamAnswer(current, model) {
+    const messages = current.messages.filter(m => !m.service).map(({role,text}) => ({role,text}));
+    const controller = new AbortController();
+    activeRequest = controller;
+    streaming = true;
+    setBusy(true);
+    const reply = {id:uid(),role:'assistant',model:model.provider + ' · ' + model.label,text:'',service:true};
+    current.messages.push(reply);
+    renderConversation();
+    const content = $('#conversation .assistant-message:last-child .answer-content');
+    const projectId=state.chatProjects[current.id];
+    content.textContent = projectId?'正在读取项目资料…':'正在等待回答…';
+    scrollBottom();
+    let reader;
+    let paintTimer;
+    const scroll = $('#conversation-scroll');
+    function paint() {
+      paintTimer = undefined;
+      const follow = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100;
+      renderAnswer(content, reply.text);
+      if (follow) scroll.scrollTop = scroll.scrollHeight;
+    }
+    try {
+      if(projectId){
+        await savingState;
+        if(saveError)throw new Error('项目对话尚未保存，请刷新恢复草稿后重试。');
+      }
+      const endpoint=projectId?'/api/models/project-chat/'+space.id+'/'+current.id:'/api/models/chat';
+      const response = await spaceClient.rawRequest(endpoint, {
+        method:'POST', body:JSON.stringify({id:model.id,messages}), signal:controller.signal
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || '模型请求失败，请检查配置。');
+      }
+      reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let pending = '';
+      while (true) {
+        const {done,value} = await reader.read();
+        if (done) throw new Error('回答中途断开，请重试。');
+        pending += value;
+        const frames = pending.split('\n');
+        pending = frames.pop();
+        for (const line of frames) {
+          if (!line.trim()) continue;
+          const frame = JSON.parse(line);
+          if (frame.error) throw new Error(frame.error);
+          if (frame.sources) state.projectSources[reply.id]=frame.sources;
+          if (frame.warnings?.length) toast(frame.warnings.join(' '));
+          if (frame.done) { reply.service = false; return; }
+          if (!frame.text) continue;
+          reply.text += frame.text;
+          if (paintTimer === undefined) paintTimer = setTimeout(paint, 80);
+        }
+      }
+    } catch (error) {
+      const reason = controller.signal.aborted ? '已停止生成。' :
+        error instanceof TypeError || error instanceof SyntaxError ? '模型连接中断，请检查网络后重试。' : error.message;
+      reply.text = (reply.text ? reply.text.slice(0,49500) + '\n\n' : '') + reason.slice(0,450);
+    } finally {
+      clearTimeout(paintTimer);
+      const follow = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100;
+      reader?.cancel().catch(() => {});
+      streaming = false;
+      activeRequest = null;
+      setBusy(false);
+      save();
+      renderConversation();
+      if (follow) scroll.scrollTop = scroll.scrollHeight;
+      renderModels();
+    }
   }
   function renderAll() {renderHistory();renderConversation();renderContext();renderScope();renderModels();}
   function resizeQuestion() {const input=$('#question');input.style.height='';if(input.scrollHeight)input.style.height=`${Math.min(input.scrollHeight,160)}px`;}
-  function setBusy(value) {busy=value;$('#composer-form').setAttribute('aria-busy',String(value));$('#send-button').setAttribute('aria-label',value?'停止生成':'发送研究问题');$('#send-button use').setAttribute('href',value?'#i-stop':'#i-up');}
-  function stopRequest() {requestGeneration++;activeRequest?.abort();activeRequest=null;setBusy(false);toast('已停止当前请求。');}
+  function setBusy(value) {busy=value;$('#model-button').disabled=value||selecting;$('#composer-form').setAttribute('aria-busy',String(value));$('#send-button').setAttribute('aria-label',value?'停止生成':'发送研究问题');$('#send-button use').setAttribute('href',value?'#i-stop':'#i-up');}
+  function stopRequest() {if(streaming){activeRequest?.abort();return;}requestGeneration++;activeRequest?.abort();activeRequest=null;setBusy(false);toast('已停止当前请求。');}
   async function sendQuestion(event) {
     event?.preventDefault();if(busy){stopRequest();return;}
     const question=$('#question').value.trim();if(!question){$('#question').focus();toast('先写下你的研究问题。');return;}
-    if(state.scope==='selected'&&!state.context.length){toast('请先从文献库选择用于回答的文献。');return;}
+    if(selecting)return;
+    const remote = selectedRemote();
+    if(activeProject() && !remote){toast('请先选择项目问答模型。');$('#model-button').click();return;}
+    if(!remote && remoteModels().length){toast('请先选择回答模型。');$('#model-button').click();return;}
+    if(!remote && spaceClient?.available && typeof window.lexivaultWorkspace?.ask!=='function'){modelSettings.open();return;}
+    if(!remote&&state.scope==='selected'&&!state.context.length){toast('请先从文献库选择用于回答的文献。');return;}
     if(!space || saveError){toast('请先打开工作空间，或刷新恢复连接。');return;}
     if(!conversation())newConversation(false);
     const current=conversation();if(!current)return;
     if(current.messages.length>=148){toast('这段对话已较长，请新建对话继续。');return;}
     current.messages.push({id:uid(),role:'user',text:question});
+    state.conversations=[current,...state.conversations.filter(c=>c!==current)];
     if(current.title==='新对话')current.title=question.slice(0,22);
     $('#question').value='';resizeQuestion();save();renderHistory();renderConversation();scrollBottom();
+    if(remote){await streamAnswer(current,remote);return;}
     if(typeof window.lexivaultWorkspace?.ask!=='function'){
       current.messages.push({id:uid(),role:'assistant',text:'模型服务尚未连接。连接后可继续研究。',service:true});
       save();renderConversation();scrollBottom();return;
@@ -222,8 +419,8 @@
       clearTimeout(timer);if(generation===requestGeneration){activeRequest=null;setBusy(false);save();renderConversation();scrollBottom();}
     }
   }
-  async function copyAnswer(article) {
-    let text=article.querySelector('.answer-content')?.innerText || article.querySelector('.answer-content')?.textContent || '';
+  async function copyAnswer(article, source) {
+    let text=source ?? article.querySelector('.answer-content')?.textContent ?? '';
     if(article.classList.contains('demo-answer')){
       const lines=[...article.querySelectorAll('.comparison-table tr')].map(row=>[...row.querySelectorAll('th,td')].map(cell=>cell.textContent.trim()).join('\t'));
       text=[article.querySelector('.answer-content > p').textContent,...lines,article.querySelector('.evidence-note').textContent,...seedDocuments.map((d,i)=>`[${i+1}] ${d.title}`)].join('\n');
@@ -255,7 +452,7 @@
     const event=new CustomEvent('lexivault:navigate',{detail:{module:name},cancelable:true});
     if(!document.dispatchEvent(event))return;
     closePopovers();closeSidebar();currentModule=name;
-    const titles={search:'文献检索',library:'文献库',notes:'阅读笔记',graph:'概念图谱',tasks:'任务中心',settings:'设置'};
+    const titles={search:'文献检索',library:'文献库',notes:'阅读笔记',graph:'概念图谱',tasks:'任务中心',settings:'数据管理'};
     $('#module-title').textContent=titles[name]||'工作空间';
     const body=$('#module-content');body.replaceChildren();
     if(name==='search'){
@@ -276,8 +473,8 @@
       if(!docs.length)body.append(el('p','panel-empty','当前没有待处理的导入任务。'));
       docs.forEach(doc=>{const row=el('div','task-row');row.append(el('strong','',doc.title),el('p','quiet-note','原文条目已保存 · 等待连接解析与索引服务'));body.append(row);});
     }else if(name==='settings'){
-      body.append(el('p','panel-description','管理当前工作空间的模型连接与本地数据。'));
-      [['工作空间',state.workspaceName],['模型',modelOptions().find(m=>m.id===state.modelId)?.label||'本地模型'],['模型接口',typeof window.lexivaultWorkspace?.ask==='function'?'已配置':'尚未连接'],['数据位置',space?.path || '尚未打开工作空间']].forEach(([key,value])=>{const row=el('div','settings-line');row.append(el('span','',key),el('span','',value));body.append(row);});
+      body.append(el('p','panel-description','管理当前工作空间的本地数据。'));
+      [['工作空间',state.workspaceName],['数据位置',space?.path || '尚未打开工作空间']].forEach(([key,value])=>{const row=el('div','settings-line');row.append(el('span','',key),el('span','',value));body.append(row);});
       body.append(el('h3','panel-section-heading','备份与恢复'),el('p','quiet-note','备份包含对话、笔记和文献条目，不包含原文文件。导入时合并内容，保留当前已有记录。'));
       const actions=el('div','panel-actions');actions.append(button('导出工作空间','panel-primary',exportBackup),button('导入备份','panel-secondary',()=>$('#backup-input').click()));body.append(actions);
     }
@@ -317,15 +514,28 @@
   function mergeBackup(value) {
     if(value?.format!=='LexiVaultWorkspace'||!validState(value.state))return false;
     const incoming=normalize(value.state);
-    for(const [key,limit] of [['conversations',100],['documents',1000],['notes',500]]){
+    for(const [key,limit] of [['conversations',100],['documents',1000],['notes',500],['projects',100]]){
       const ids=new Set(state[key].map(item=>item.id));state[key]=[...state[key],...incoming[key].filter(item=>!ids.has(item.id))].slice(0,limit);
     }
+    state.chatProjects={...incoming.chatProjects,...state.chatProjects};
+    state.projectSources={...incoming.projectSources,...state.projectSources};
     save();renderAll();return true;
   }
 
   $('#new-chat').addEventListener('click',event=>{event.preventDefault();newConversation();});
   $$('button[data-module]').forEach(node=>node.addEventListener('click',()=>openModule(node.dataset.module)));
-  $('#settings-button').addEventListener('click',()=>openModule('settings'));
+  window.addEventListener('lexivault:open-data',()=>openModule('settings'));
+  if(new URLSearchParams(location.search).get('settings')==='data'){
+    openModule('settings');
+    history.replaceState(null,'',location.pathname);
+  }
+  window.addEventListener('lexivault:models-changed',()=>{if(!busy)renderModels();});
+  window.addEventListener('lexivault:account-ended',()=>activeRequest?.abort());
+  $('#model-button').addEventListener('click',event=>{
+    if(!remoteModels().length && typeof window.lexivaultWorkspace?.ask!=='function'){
+      event.stopImmediatePropagation();closePopovers();modelSettings.open();
+    }
+  });
   $('#help-button').addEventListener('click',()=>$('#help-dialog').showModal());
   [['scope-button','scope-menu'],['model-button','model-menu']].forEach(args=>bindPopover(...args));
   $('#current-workspace')?.addEventListener('click',()=>closePopovers());
@@ -354,17 +564,27 @@
   window.addEventListener('pagehide',()=>{clearTimeout(toastTimer);activeRequest?.abort();issuedURLs.forEach(url=>URL.revokeObjectURL(url));});
   // New workspaces stay empty until the user creates a conversation.
   setTheme(root.dataset.theme);renderAll();
+  if(spaceClient?.available)modelSettings.load().catch(error=>toast(error.message));
   const recovery=readSaved();
   if(space && !saveError && validState(recovery)) {
     const bar=el('div','quiet-note','检测到此工作空间有尚未保存的浏览器草稿。');
-    const recover=button('合并恢复草稿','panel-secondary',()=>{
-      for(const incoming of normalize(recovery).conversations){
+    const recover=button('合并恢复草稿','panel-secondary',async()=>{
+      if (projectActionBlocked()) return;
+      recover.disabled=true;
+      const draft=normalize(recovery);
+      state.projects.push(...draft.projects.filter(p=>!state.projects.some(existing=>existing.id===p.id)));
+      state.chatProjects={...draft.chatProjects,...state.chatProjects};
+      state.projectSources={...draft.projectSources,...state.projectSources};
+      for(const incoming of draft.conversations){
         const existing=state.conversations.find(c=>c.id===incoming.id);
         if(existing){const ids=new Set(existing.messages.map(m=>m.id));existing.messages.push(...incoming.messages.filter(m=>!ids.has(m.id)));}
         else if(state.conversations.length<100)state.conversations.push(incoming);
       }
       if(!state.activeId)state.activeId=state.conversations[0]?.id || null;
-      save();renderAll();bar.remove();
+      save();renderAll();
+      await savingState;
+      if (saveError) bar.firstChild.textContent='草稿仍保留在浏览器中。请刷新页面后重试。';
+      else bar.remove();
     });
     bar.append(recover);$('#conversation').before(bar);
   }

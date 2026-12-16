@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PROVIDERS, EXAMPLE_PAPERS } from '../src/discover/catalog.js';
-import { initialState as emptyInitialState, restoreState, serializableState, visibleFields, configurationIssues, validatePath, resultsFor, yearDistribution, paginateResults, buildDraft, restoreDraft } from '../src/discover/model.js';
+import { initialState as emptyInitialState, restoreState, serializableState, visibleFields, configurationIssues, validatePath, resultsFor, paginateResults, buildDraft, restoreDraft } from '../src/discover/model.js';
 import { PAPER_FIXTURES } from './discovery-fixtures.mjs';
 EXAMPLE_PAPERS.push(...PAPER_FIXTURES);
 const initialState = () => ({...emptyInitialState(),queue:['molecular-review','self-supervised-graph'],filters:{...emptyInitialState().filters,query:'graph neural networks molecular pretraining'}});
@@ -29,7 +29,7 @@ test('restoring preferences discards arbitrary data, unknown modes, duplicate pa
 test('search combines source, year, type and open access filters on finite examples',()=>{
  const s=initialState();assert.equal(resultsFor(s).length,5);s.filters.query='';s.sources=['arxiv'];assert.deepEqual(resultsFor(s).map(p=>p.id),['self-supervised-graph']);
  s.sources=['semantic','crossref'];s.filters.oa=true;assert.ok(resultsFor(s).every(p=>p.oa));s.filters.from=2025;s.filters.to=2025;assert.equal(resultsFor(s).length,1);
- s.filters.types=[];assert.equal(resultsFor(s).length,0);
+ s.filters.pdf=true;assert.equal(resultsFor(s).length,0);
 });
 test('pagination covers every result once and clamps invalid pages after filtering',()=>{
  const papers=Array.from({length:123},(_,i)=>({id:i}));
@@ -42,13 +42,7 @@ test('pagination covers every result once and clamps invalid pages after filteri
  const empty=paginateResults([],5,5);assert.equal(empty.items.length,0);assert.deepEqual([empty.page,empty.totalPages,empty.start,empty.end],[1,1,0,0]);
  assert.equal(paginateResults(papers.slice(0,2),13,10).page,1);
 });
-test('year distribution keeps empty years and ignores only its own year restriction',()=>{
- const s=initialState();s.filters.from=2024;s.filters.to=2024;
- const facet=yearDistribution(s);assert.deepEqual([facet.min,facet.max],[2021,2026]);assert.deepEqual(facet.bins.map(b=>b.count),[1,1,1,1,1,0]);
- s.sources=['openalex'];s.filters.oa=true;
- const next=yearDistribution(s,{min:2002,max:2026});assert.equal(next.bins.length,25);assert.equal(next.bins.find(b=>b.year===2024).count,0);assert.equal(next.bins.find(b=>b.year===2025).count,2);
- s.filters.query='nothing';assert.ok(yearDistribution(s).bins.every(b=>b.count===0));
-});
+
 test('page size preferences restore from the whitelist and remain compatible with older saved state',()=>{
  assert.equal(restoreState({version:1,pageSize:20}).pageSize,20);
  assert.equal(restoreState({version:1,pageSize:50000}).pageSize,10);

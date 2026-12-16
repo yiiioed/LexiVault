@@ -380,7 +380,7 @@ async function clearPaper() {
   renderTask?.cancel(); textTask?.cancel();
   const previous = pdf; pdf = null;
   if (previous) await previous.destroy();
-  active = null;activePath='';$('#reader-note-document').textContent='尚未选择论文';$('#reader-note-document').title=''; revision = null; savedText = ''; dirty = false; blocked = false;
+  active = null;activePath='';revision = null; savedText = ''; dirty = false; blocked = false;
   noteMarkdown = '';
   $('#reader-conflict').hidden = true;
   $('#reader-pdf-page').hidden = true; $('#reader-pdf-status').hidden = false;
@@ -407,7 +407,6 @@ async function loadDocument(item, options = {}) {
   await clearPaper(); alert(); active = item;activePath=options.path||item.rel_path||'';
   setDocumentInUrl(item.id);
   if(activePath&&!activePath.startsWith('document:')){const parts=activePath.split('/');parts.pop();selectFolder(parts.join('/'));while(parts.length){expandedFolders.add(parts.join('/'));parts.pop();}}
-  $('#reader-note-document').textContent=item.title;$('#reader-note-document').title=item.title;
   const currentGeneration = generation, id = item.id;
   $('#reader-title').textContent = item.title; drawList(); pane('paper');
   // Notes remain available even if the original PDF is missing or damaged.
@@ -696,7 +695,15 @@ async function loadWorkspace(space, requestedDocument = null){
   else drawList();
   connectEvents();
   const item = documents.find(doc => doc.id === requestedDocument);
-  if (item) await openDocument(item);
+  if (item) {
+    const url = new URL(location.href);
+    const page = Number(url.searchParams.get('sourcePage'));
+    if (url.searchParams.has('sourcePage')) {
+      url.searchParams.delete('sourcePage');
+      history.replaceState(history.state,'',url);
+    }
+    await openDocument(item, Number.isSafeInteger(page) && page > 0 ? {page} : {});
+  }
   else setDocumentInUrl(null);
 }
 function exportDraft() {
@@ -715,7 +722,6 @@ document.querySelectorAll('[data-reader-pane]').forEach(button => button.addEven
 document.querySelectorAll('[data-reader-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
 $('#reader-search').addEventListener('input',drawList);
 $('#reader-tree-root').addEventListener('click',()=>{selectFolder('');drawList();});
-$('#reader-refresh').addEventListener('click',action(syncCurrent));
 $('#reader-new-folder').addEventListener('click', beginFolderDraft);
 $('#reader-delete-confirm').addEventListener('click', () => void confirmTrash());
 $('#reader-delete-dialog').addEventListener('cancel', event => { if (deletingEntry) event.preventDefault(); });
@@ -772,8 +778,17 @@ $('#reader-link-note').addEventListener('click',action(async()=>{
   const note=await api(`${base()}/files/documents/${active.id}/note`,{method:'POST',body:JSON.stringify({path})});setNote(note);
 }));
 $('#reader-save').addEventListener('click', () => void flush());
+// Keep the editor selection intact while clicking a formatting control.
+$('#reader-note-tools').addEventListener('mousedown', event => {
+  if (event.target.closest('[data-note-format]')) event.preventDefault();
+});
 document.querySelectorAll('[data-note-format]').forEach(button => button.addEventListener('click', () => {
   if (!liveNote) return;
+  if (button.dataset.noteFormat === 'highlight' && !liveNote.selection.empty) {
+    pane('note');
+    liveNote.highlightSelection();
+    return;
+  }
   const selected = noteMarkdown.slice(liveNote.selection.from, liveNote.selection.to);
   insertText(({ heading: `\n## ${selected || '标题'}\n`, bold: `**${selected || '重点'}**`, highlight: `==${selected || '重点'}==`, list: `\n- ${selected || '内容'}\n` })[button.dataset.noteFormat]);
 }));
@@ -812,13 +827,6 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !annotationButton.hidden) {
     dismissAnnotationButton(); window.getSelection()?.removeAllRanges(); scheduleFit();
   }
-});
-$('#reader-excerpt').addEventListener('mousedown', event => event.preventDefault());
-$('#reader-excerpt').addEventListener('click', () => {
-  const selection = window.getSelection(), layer = $('#reader-text-layer');
-  if (!pdf || !selection?.rangeCount || !layer.contains(selection.anchorNode) || !layer.contains(selection.focusNode) || !selection.toString().trim()) { alert('请先在中间 PDF 页面中选中文字；扫描图片暂不能摘录。'); return; }
-  const quote = annotationQuote(selection.toString().trim().slice(0, 30000));
-  insertText(`\n${quote}\n\n${citation()}\n`);
 });
 $('#reader-note-live').addEventListener('click', action(followCitation));
 $('#reader-prev').addEventListener('click', () => { if (pdf && pageNumber > 1) { pageNumber--; void renderPage(); } });

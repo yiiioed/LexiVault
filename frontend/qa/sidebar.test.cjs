@@ -21,6 +21,11 @@ test('all five routes retain identical canonical SVGs, order, row spacing and ic
   const ui=setup(t,route),links=[...ui.d.querySelectorAll('.lv-nav-link')];
   assert.equal(links.length,5);assert.equal(ui.q('#collapse-sidebar'),null);
   const geometry=links.map(link=>({id:link.dataset.feature,svg:link.querySelector('svg').outerHTML,height:ui.w.getComputedStyle(link).height,columns:ui.w.getComputedStyle(link).gridTemplateColumns}));
+  for(const id of ['new-chat','history-list']){
+   assert.equal(ui.q('#sidebar #'+id),null);
+   assert.equal(ui.d.querySelectorAll('#'+id).length,route==='home'?1:0);
+   if(route==='home')assert.ok(ui.q('#chat-sidebar #'+id));
+  }
   const allIcons=[...ui.d.querySelectorAll('#sidebar svg')].map(svg=>({svg:svg.outerHTML,width:ui.w.getComputedStyle(svg).width,height:ui.w.getComputedStyle(svg).height}));
   const result={geometry,allIcons,gap:ui.w.getComputedStyle(ui.q('.lv-navigation')).gap};
   if(reference)assert.deepEqual(result,reference);else reference=result;

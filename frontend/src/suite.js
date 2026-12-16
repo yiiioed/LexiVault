@@ -8,7 +8,6 @@ function icon(name) {
 function initSuite() {
   initSidebar();
   document.querySelectorAll("[data-close-dialog]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
-  document.getElementById("settings-button")?.addEventListener("click", () => document.getElementById("suite-about").showModal());
 }
 export {
   FEATURES,

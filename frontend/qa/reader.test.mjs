@@ -182,6 +182,71 @@ test('moving the caret into formatted text reveals both delimiters without chang
   assert.equal(f.noteText(), source);
 });
 
+test('empty highlight pairs do not disable headings, quotes or paper links in an existing note', async t => {
+  const f = await fixture(t);
+  const href = 'paper://' + f.docs[0].id + '?revision=' + f.docs[0].sha256 + '&page=2&selection=10,20,30,40';
+  const source = '# 阅读笔记\n\n[1 · 第 2 页](' + href + ')\n\n> 摘录\n\nsdf==dfdf==df\n\n## ====重点====重点====标题';
+  f.edit(source);
+  const editor = f.w.noteView();
+  const root = f.d.querySelector('#reader-note-live');
+  editor.focus();
+  for (const anchor of [source.length - 3, source.length]) {
+    editor.dispatch({ selection: { anchor } });
+    assert.equal(root.querySelector('.md-h1').textContent, '阅读笔记');
+    assert.equal(root.querySelector('.md-quote').textContent, '摘录');
+    assert.equal(root.querySelector('a').getAttribute('href'), href);
+    assert.equal(root.querySelector('mark').textContent, 'dfdf');
+    assert.equal(f.noteText(), source);
+  }
+  editor.dispatch({ changes: { from: source.length, insert: '\n\n==新的高亮==' } });
+  assert.equal(root.querySelectorAll('mark').length, 2);
+});
+
+test('applying highlight again to the same text does not duplicate delimiters', async t => {
+  const f = await fixture(t);
+  const editor = f.w.noteView();
+  f.edit('==重点==');
+  for (const [anchor, head] of [[2, 4], [0, 6], [0, 4], [2, 6]]) {
+    editor.dispatch({ selection: { anchor, head } });
+    f.d.querySelector('[data-note-format="highlight"]').click();
+    assert.equal(f.noteText(), '==重点==');
+  }
+});
+
+test('highlighting part of a long word does not insert breakable widget buffers', async t => {
+  const f = await fixture(t);
+  const editor = f.w.noteView();
+  const source = 's' + 'df'.repeat(67);
+  f.edit(source);
+  editor.dispatch({ selection: { anchor: 17, head: 27 } });
+  f.d.querySelector('[data-note-format="highlight"]').click();
+  const line = f.d.querySelector('#reader-note-live .cm-line');
+  assert.equal(line.querySelector('mark').textContent, source.slice(17, 27));
+  assert.equal(line.querySelectorAll('.md-highlight-delimiter').length, 2);
+  assert.equal(line.querySelector('.cm-widgetBuffer'), null);
+  assert.equal(editor.state.doc.lines, 1);
+  assert.equal(f.noteText(), source.slice(0, 17) + '==' + source.slice(17, 27) + '==' + source.slice(27));
+});
+
+test('highlight keeps trailing spaces and line breaks outside inline marks', async t => {
+  const f = await fixture(t);
+  const editor = f.w.noteView();
+  const source = '前文 重点内容  \n第二段\n\n下一段';
+  f.edit(source);
+  const highlight = f.d.querySelector('[data-note-format="highlight"]');
+  editor.dispatch({ selection: { anchor: 2, head: source.indexOf('第二段') } });
+  highlight.click();
+  assert.equal(f.noteText(), '前文 ==重点内容==  \n第二段\n\n下一段');
+  assert.equal(editor.state.selection.main.head, '前文 ==重点内容=='.length);
+  assert.equal(f.d.querySelector('.cm-line mark').textContent, '重点内容');
+  f.edit(source);
+  editor.dispatch({ selection: { anchor: source.length, head: 3 } });
+  highlight.click();
+  assert.equal(f.noteText(), '前文 ==重点内容==  \n==第二段==\n\n==下一段==');
+  assert.equal(editor.state.doc.lines, 4);
+  assert.deepEqual([...f.d.querySelectorAll('.cm-line mark')].map(m => m.textContent), ['重点内容', '第二段', '下一段']);
+});
+
 test('the single editor shows highlights during typing and renders tables, tasks and code', async t => {
   const f = await fixture(t);
   const editor = f.w.noteView();
@@ -207,7 +272,7 @@ test('the editor treats unsafe HTML as text and preserves clickable paper citati
 });
 
 test('a confirmed PDF selection is saved with a numbered link that restores the same text after zoom', async t => {
-  const { w, d, saves, docs, external } = await fixture(t, {notesCollapsed:true});
+  const { w, d, saves, docs, external, poll } = await fixture(t, {notesCollapsed:true});
   const scroller = d.querySelector('#reader-pdf-scroll');
   const page = d.querySelector('#reader-pdf-page');
   const canvas = d.querySelector('#reader-canvas');
@@ -256,7 +321,7 @@ test('a confirmed PDF selection is saved with a numbered link that restores the 
   assert.equal(preview.querySelector('a').textContent, '[1] · 第 2 页');
   assert.match(preview.textContent, /复现实验时核对/);
   docs[0].sha256 = 'e'.repeat(64);
-  d.querySelector('#reader-refresh').click();
+  poll();
   await new Promise(resolve => setTimeout(resolve, 25));
   preview.querySelector('a').click();
   await until(() => d.querySelector('#reader-alert').textContent.includes('版本或原文位置已不可用'));
@@ -274,9 +339,9 @@ test('nested filesystem folders open papers and keep their expansion on file ref
  const f=await fixture(t,{nested:true});const folder=()=>f.d.querySelector('[data-folder-path="课题/图学习"]');
  assert.equal(folder().parentElement.closest('[data-folder-path]').dataset.folderPath,'课题');assert.equal(folder().querySelector('.reader-document').dataset.paperPath,'课题/图学习/一.pdf');
  assert.ok(folder().open);f.d.querySelector('[data-folder-path="课题/综述"]>summary').click();await new Promise(r=>setTimeout(r,20));
- f.d.querySelector('#reader-refresh').click();await new Promise(r=>setTimeout(r,30));assert.ok(f.d.querySelector('[data-folder-path="课题/综述"]').open);
+ f.poll();await new Promise(r=>setTimeout(r,30));assert.ok(f.d.querySelector('[data-folder-path="课题/综述"]').open);
  const search=f.d.querySelector('#reader-search');search.value='综述';search.dispatchEvent(new f.w.Event('input'));assert.equal(f.d.querySelectorAll('.reader-document').length,1);f.d.querySelector('.reader-document').click();
- await until(()=>f.d.querySelector('#reader-title').textContent==='论文2');assert.match(f.d.querySelector('#reader-root').textContent,/课题\/综述/);assert.equal(f.d.querySelector('#reader-note-document').textContent,'论文2');
+ await until(()=>f.d.querySelector('#reader-title').textContent==='论文2');assert.match(f.d.querySelector('#reader-root').textContent,/课题\/综述/);assert.equal(f.d.querySelector('#reader-note-document, .reader-note-context, #reader-excerpt'),null);
 });
 
 test('history remains usable after moving note settings out of the reading panes',async t=>{

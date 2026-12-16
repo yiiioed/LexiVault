@@ -6,12 +6,10 @@ function sidebarMarkup(active) {
   <button type="button" class="lv-sidebar-surface" id="sidebar-surface" data-sidebar-toggle aria-label="展开侧边栏" aria-expanded="false" aria-controls="sidebar-content" title="点击空白处展开侧边栏"><span class="lv-sr-only">展开或收起侧边栏</span></button>
   <div class="lv-sidebar-content" id="sidebar-content">
     <a class="lv-brand" href="home.html" aria-label="LexiVault 工作空间" title="LexiVault">${logo}<span class="lv-label lv-wordmark">LexiVault</span></a>
-    <div class="lv-primary-action"><a class="lv-new-chat" id="new-chat" href="home.html?new=1" title="新建对话" aria-label="新建对话">${sidebarIcon("plus")}<span class="lv-label">新建对话</span></a></div>
     <div class="lv-sidebar-middle">
       <nav class="lv-navigation" aria-label="主要功能">${FEATURES.map(([id, label, href, glyph]) => `<a class="lv-nav-link${id === active ? " is-active" : ""}" href="${href}" data-module="${id}" data-feature="${id}" data-workspace-route ${id === active ? 'aria-current="page"' : ""} aria-label="${label}" title="${label}">${sidebarIcon(glyph)}<span class="lv-label">${label}</span></a>`).join("")}</nav>
       <div class="lv-extras">
         <div class="lv-workspace-picker popover-anchor"><button type="button" class="lv-workspace-selector" id="workspace-selector" aria-expanded="false" aria-controls="workspace-menu" aria-label="当前工作空间">${sidebarIcon("folder")}<span class="workspace-name" data-workspace-name>选择工作空间</span></button><div class="lv-popover popover" id="workspace-menu" hidden><p>工作空间</p><div id="workspace-list"><button type="button" id="current-workspace" disabled>正在读取工作空间…</button></div><p id="workspace-menu-status" role="status" hidden></p><button type="button" id="open-workspace">打开工作空间</button><button type="button" id="new-workspace">＋ 新建工作空间</button></div></div>
-        <section class="lv-history" aria-labelledby="history-heading"><h2 id="history-heading">最近对话</h2><div id="history-list"><p class="lv-history-empty">从一个研究问题开始。</p></div></section>
       </div>
     </div>
     <div class="lv-sidebar-footer">

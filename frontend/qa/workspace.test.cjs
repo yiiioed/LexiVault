@@ -46,6 +46,29 @@ test('a new workspace has its real name, empty history and no authored sample pa
  assert.doesNotMatch(u.d.body.textContent,/分子图学习|分子图表示学习|Neural Message Passing/);
 });
 
+test('recovering a project named after a long PDF deletes only its own chat and references',async t=>{
+ const key='lexivault.assistant.space-a';
+ const filename='论文'.repeat(54)+'.pdf';
+ const project={id:'paper-project',name:filename,path:'papers/'+filename,kind:'pdf'};
+ const chat={id:'paper-chat',title:'论文讨论',messages:[{id:'reply',role:'assistant',text:'摘要'}]};
+ const draft={version:1,projects:[project],activeId:chat.id,conversations:[chat,{id:"other",title:"独立对话",messages:[]}],projectSources:{reply:[]},chatProjects:{[chat.id]:project.id},documents:[],notes:[]};
+ const u=await setup(t,{saved:{[key]:JSON.stringify(draft)}});
+ const recover=[...u.d.querySelectorAll('button')].find(b=>b.textContent==='合并恢复草稿');
+ recover.click();await tick();
+ assert.equal(u.state().projects[0].name,filename.slice(0,100));
+ assert.equal(u.state().projects[0].path,project.path);
+ assert.equal(u.w.localStorage.getItem(key),null);
+ u.q('.project-options').hidePopover=()=>{};
+ u.w.confirm=()=>true;
+ u.click('.project-options button:last-child');await tick();
+ const restored=await setup(t,{records:u.records});
+ assert.equal(restored.q('.project-item'),null);
+ assert.deepEqual(restored.state().chatProjects,{});
+ assert.deepEqual(restored.state().conversations.map(c=>c.id),["other"]);
+ assert.equal(restored.state().activeId,"other");
+ assert.deepEqual(restored.state().projectSources,{});
+});
+
 test('legacy browser-wide demo names and histories cannot leak into a selected workspace',async t=>{
  const u=await setup(t,{saved:{'lexivault.workspace.v1':JSON.stringify({workspaceName:'旧空间',conversations:[{id:'old',title:'旧对话'}]})}});
  assert.doesNotMatch(u.q('#history-list').textContent,/旧对话/);assert.doesNotMatch(u.q('[data-workspace-name]').textContent,/旧空间/);
@@ -87,6 +110,27 @@ test('model output is rendered as text and receives only actual selected workspa
  assert.equal(u.d.querySelectorAll('.dynamic-message .citation-chip').length,1);
 });
 
+test('assistant tables and fenced examples render on send and reload, and copy preserves Markdown',async t=>{
+ const source=['**对比**','','| 名称 | 作用 |','|---|---|','| 监听器 | 监听事件 |',
+   '','```text','客户端请求','  → 过滤器','```','','[危险链接](javascript:alert)'].join('\n');
+ const u=await setup(t,{adapter:{ask:async()=>({message:source})}});
+ let copied;
+ u.w.navigator.clipboard.writeText=async text=>{copied=text;};
+ u.q('#question').value='打开 **示例**';u.submit();await tick();
+ u.click('.dynamic-message [aria-label="复制回答"]');await tick();
+ assert.equal(copied,source);
+ const restored=await setup(t,{records:u.records});
+ for(const page of [u,restored]){
+   const content=page.q('.dynamic-message .answer-content');
+   assert.equal(content.querySelector('strong').textContent,'对比');
+   assert.equal(content.querySelectorAll('th').length,2);
+   assert.equal(content.querySelector('tbody td').textContent,'监听器');
+   assert.match(content.querySelector('pre code').textContent,/客户端请求\n  → 过滤器/);
+   assert.equal(content.querySelector('a[href]'),null);
+   assert.equal(page.q('.user-message').textContent,'打开 **示例**');
+ }
+});
+
 test('stop cancels a request and ignores a response after a new conversation',async t=>{
  let finish,signal;const u=await setup(t,{adapter:{ask:input=>{signal=input.signal;return new Promise(resolve=>finish=resolve);}}});
  u.q('#question').value='开始';u.submit();await tick();u.submit();assert.equal(signal.aborted,true);
@@ -111,4 +155,41 @@ test('failed or conflicting saves retain a workspace-specific recoverable draft'
 test('navigation keeps all five dedicated feature routes and responsive sidebar behavior',async t=>{
  const u=await setup(t);assert.deepEqual([...u.d.querySelectorAll('[data-workspace-route]')].map(n=>n.getAttribute('href')),['home.html','discover.html','reader.html','plans.html','graph.html']);
  u.click('#sidebar-surface');assert.equal(u.w.LexiVaultSidebar.mode,'expanded');u.click('#sidebar-surface');assert.equal(u.w.LexiVaultSidebar.mode,'compact');
+});
+
+test('account models are grouped, stream text only, and keep labels across switches and reloads',async t=>{
+ const u=await setup(t);
+ const catalog={selected:null,providers:[
+   {name:'厂商甲',enabled:true,models:[{id:'a',model_id:'chat',enabled:true},{id:'off',model_id:'停用',enabled:false}]},
+   {name:'厂商乙',enabled:true,models:[{id:'b',model_id:'chat',enabled:true}]},
+   {name:'不显示',enabled:false,models:[{id:'c',model_id:'chat',enabled:true}]}
+ ]};
+ const client=u.w.LexiVaultSpace, original=client.request, payloads=[];
+ client.userId='owner';client.available=true;
+ client.request=async(url,options)=>{
+   if(!url.startsWith('/api/models'))return original(url,options);
+   if(url.endsWith('/selection'))catalog.selected=JSON.parse(options.body).id;
+   return structuredClone(catalog);
+ };
+ u.w.TextDecoderStream=TextDecoderStream;
+ client.rawRequest=async(url,options)=>{
+   assert.equal(url,'/api/models/chat');
+   payloads.push(JSON.parse(options.body));
+   const bytes=new TextEncoder().encode('{"text":"回答"}\n{"done":true}\n');
+   return new Response(new ReadableStream({start(controller){
+     controller.enqueue(bytes.slice(0,11));controller.enqueue(bytes.slice(11));controller.close();
+   }}));
+ };
+ await u.w.LexiVaultModels.load();
+ assert.equal(u.d.querySelectorAll('#model-menu [data-model]').length,2);
+ assert.doesNotMatch(u.q('#model-menu').textContent,/不显示|停用/);
+ for(const id of ['a','b']){
+   u.click('#model-button');u.click('[data-model="'+id+'"]');await tick();
+   u.q('#question').value='问题'+id;u.submit();await tick();await tick();
+ }
+ assert.deepEqual(payloads[1],{id:'b',messages:[
+   {role:'user',text:'问题a'},{role:'assistant',text:'回答'},{role:'user',text:'问题b'}
+ ]});
+ const restored=await setup(t,{records:u.records});
+ assert.deepEqual([...restored.d.querySelectorAll('.assistant-name')].map(n=>n.textContent),['厂商甲 · chat','厂商乙 · chat']);
 });
