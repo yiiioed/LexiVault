@@ -84,7 +84,7 @@ backend\.venv\Scripts\python -m backend
 - `graph/users/<workspace_id>/workspace.db`：主题图谱库（按工作空间保存，可重建）；
 - 工作空间目录内的 `.lexivault/`：文献库、计划索引、对话、历史与快照。
 
-系统词表位于项目内：`backend/app/graph/resources/research_vocabulary.db`（约 338 MB，75,000 个概念、约 43 万条表达，来源 openalex / unesco / mesh / chebi）。该文件不是运行产物，请不要删除。由于单文件超过 GitHub 100 MB 限制，仓库未将它纳入普通 Git 提交（`.gitignore` 已忽略）；克隆仓库后请从 GitHub Release 附件或其它分发渠道获取并放到该路径，本地打包 zip 分发时直接带上即可。
+系统词表随仓库以 gzip 压缩包形式提供：`backend/app/graph/resources/research_vocabulary.db.gz`（约 72 MB，解压后 338 MB；75,000 个概念、约 43 万条表达，来源 openalex / unesco / mesh / chebi）。后端首次使用词表时会自动解压到数据目录 `graph/shared/research_vocabulary.db` 并校验 SHA-256，无需手动处理。若本地已有未压缩的 `research_vocabulary.db`，会优先直接使用。该资源不是运行产物，请不要删除。
 
 ## 开发与测试
 

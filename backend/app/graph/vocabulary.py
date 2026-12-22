@@ -1,6 +1,6 @@
 """S5 read-only research registry. No online queries, no equivalence or graph decisions."""
 from pathlib import Path
-import sqlite3, json, unicodedata, re, uuid
+import sqlite3, json, unicodedata, re, uuid, gzip, hashlib, os, threading
 from contextlib import contextmanager
 
 ROOT=Path(__file__).resolve().parent
@@ -25,15 +25,47 @@ CREATE INDEX concepts_external ON concepts(external_id,source);
 CREATE INDEX concepts_source ON concepts(source,id);
 CREATE INDEX concepts_search ON concepts(search_key,id);
 '''
+VOCAB_DB_BYTES=354086912
+VOCAB_DB_SHA256='b5a810fd378d579bb93871cc5c08b65177760c1c1f5c6e6772c472a5c4adb7fd'
+_extract_lock=threading.Lock()
+def _extract_vocabulary(runtime_root):
+    """Restore the compressed vocabulary shipped with the repo into the data dir."""
+    target=Path(runtime_root)/'shared'/'research_vocabulary.db'
+    archive=ROOT/'resources'/'research_vocabulary.db.gz'
+    if target.exists() or not archive.exists():return target if target.exists() else None
+    with _extract_lock:
+        if target.exists():return target
+        target.parent.mkdir(parents=True,exist_ok=True)
+        tmp=target.with_name(target.name+'.tmp')
+        digest=hashlib.sha256();size=0
+        try:
+            with gzip.open(archive,'rb') as src,open(tmp,'wb') as dst:
+                while True:
+                    chunk=src.read(1<<20)
+                    if not chunk:break
+                    dst.write(chunk);digest.update(chunk);size+=len(chunk)
+            if size!=VOCAB_DB_BYTES or digest.hexdigest()!=VOCAB_DB_SHA256:
+                raise ValueError('词表压缩包校验失败')
+            os.replace(tmp,target)
+        except Exception:
+            try:tmp.unlink()
+            except OSError:pass
+            raise
+    return target
 class VocabularyService:
     def __init__(self,runtime_root):
         # 优先使用随项目发布的词表资源（打包后自带）；
+        # 若仓库中只有压缩包（research_vocabulary.db.gz），首次使用时自动解压到数据目录并校验；
         # 其次兼容旧部署的数据目录覆盖文件；找不到时直接报错由接口返回 503。
         candidates=[
             ROOT/'resources'/'research_vocabulary.db',
             Path(runtime_root)/'shared'/'research_vocabulary.db',
         ]
-        self.path=next((p for p in candidates if p.exists()),candidates[0])
+        found=next((p for p in candidates if p.exists()),None)
+        if found is None:
+            try:found=_extract_vocabulary(runtime_root)
+            except Exception:found=None
+        self.path=found or candidates[0]
     @contextmanager
     def connection(self):
         db=sqlite3.connect(self.path.resolve().as_uri()+'?mode=ro',uri=True,timeout=3)
