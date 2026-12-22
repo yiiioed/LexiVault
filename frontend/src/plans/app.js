@@ -1,6 +1,6 @@
 import {mountExplorer} from '../explorer.js';
 import { initSuite, icon } from "../suite.js";
-import { LIMITS, STATUSES, uid, escapeHTML as esc, normalizeTitle, plainText, validPlan, newPlan, collectLinks, resolveTitle, taskProgress, recentTags, localDate, renameLinkTitles, bindWikiText } from "./model.js";
+import { LIMITS, STATUSES, uid, escapeHTML as esc, normalizeTitle, plainText, validPlan, newPlan, collectLinks, resolveTitle, taskProgress, localDate, renameLinkTitles, bindWikiText } from "./model.js";
 import { openStore } from "./store.js";
 import { openFileStore } from "./file-store.js";
 import { createPlanEditor, pendingWiki, insertWiki, schemaCheck } from "./editor.js";
@@ -32,9 +32,7 @@ function recoverableDraft() {
 }
 function localPath() {
   if(store?.kind!=='files')return;
-  let label=$('#plan-local-path');
-  if(!label){label=document.createElement('p');label.id='plan-local-path';label.className='quiet-text';label.style.cssText='overflow-wrap:anywhere;font-size:12px;margin:8px 0';($('#paper-scroll .plan-paper') || $('#paper-scroll')).prepend(label);}
-  label.textContent=current?.local_path || `编辑后保存到：${activeSpace.path} / ${window.LexiVaultSpace.directory || "工作空间根目录"}`;
+  // 文档内的本地路径展示已移除，路径信息仅在数据层保留。
   if(current?.missing || current?.external_error){
     $('#save-error-text').textContent=current.external_error || '本地 Markdown 文件已删除。可以恢复文件或将当前内容另存为副本。';$('#save-error').hidden=false;
     feedback(current.missing?'本地文件已删除':'本地文件无法读取',true);
@@ -68,8 +66,8 @@ function toast(message) {
   toastTimer = setTimeout(() => $("#suite-toast").hidden = true, 5e3);
 }
 function feedback(text, error = false) {
-  $("#save-indicator").textContent = text;
-  $("#save-indicator").classList.toggle("is-error", error);
+  if ($("#save-indicator")) $("#save-indicator").textContent = text;
+  $("#save-indicator")?.classList.toggle("is-error", error);
 }
 function showError(error) {
   feedback("草稿尚未保存", true);
@@ -161,43 +159,27 @@ async function flush() {
     return false;
   }
 }
-function renderList() {
-  const term = normalizeTitle($("#plan-search").value), filter = $("#plan-filter").value, sort = $("#plan-sort").value;
-  const shown = plans.filter((p) => (filter === "trash" ? !!p.deletedAt : !p.deletedAt && (filter === "all" || p.status === filter)) && (!term || normalizeTitle([p.title, p.summary, p.folder, p.tags.join(" "), plainText(p.doc)].join(" ")).includes(term)));
-  shown.sort((a, b) => sort === "title" ? a.title.localeCompare(b.title, "zh-CN") : sort === "due" ? (a.dueDate || "9999").localeCompare(b.dueDate || "9999") : b.updatedAt.localeCompare(a.updatedAt));
-  const groups = /* @__PURE__ */ new Map();
-  shown.forEach((p) => {
-    if (!groups.has(p.folder)) groups.set(p.folder, []);
-    groups.get(p.folder).push(p);
-  });
-  $("#plan-list").innerHTML = shown.length ? [...groups].map(([folder, list]) => `<h3 class="plan-folder-heading">${esc(folder || "未分类")} <span>· ${list.length}</span></h3>${list.map((p) => `<button type="button" class="plan-list-item ${p.id === current?.id ? "is-selected" : ""}" data-open-plan="${p.id}" aria-current="${p.id === current?.id ? "true" : "false"}"><strong>${esc(p.title || "未命名计划")}</strong><span class="list-snippet">${esc(p.summary || plainText(p.doc).slice(0, 60) || "写下你的下一步研究安排")}</span><small><span>${p.deletedAt ? "回收站" : STATUSES[p.status]}</span><span>${esc(p.dueDate || p.updatedAt.slice(0, 10))}</span></small></button>`).join("")}`).join("") : '<p class="empty-hint">没有匹配的计划。可以新建文档，或导入你已有的安排。</p>';
-  $("#folder-options").innerHTML = [...new Set(plans.filter((p) => !p.deletedAt).map((p) => p.folder).filter(Boolean))].map((x) => `<option value="${esc(x)}"></option>`).join("");
-}
+function renderList() { /* 计划列表已从侧栏移除；工作空间文件树承担导航。 */ }
 function fillFields() {
-  for (const [id, key] of [["plan-title", "title"], ["plan-summary", "summary"], ["plan-status", "status"], ["plan-start", "startDate"], ["plan-due", "dueDate"], ["plan-folder", "folder"]]) $("#" + id).value = current[key];
-  $("#plan-tags").value = current.tags.join("，");
+  for (const [id, key] of [["plan-title", "title"], ["plan-summary", "summary"], ["plan-start", "startDate"], ["plan-due", "dueDate"]]) $("#" + id).value = current[key];
   $("#sample-label").hidden = !current.sample;
-  $("#restore-plan").hidden = !current.deletedAt;
-  $("#trash-plan").hidden = !!current.deletedAt;
-  if(store?.kind==='files' && activeSpace?.layout==='files'){$('#trash-plan').textContent='删除文档';$('#restore-plan').hidden=true;}
-  $("#archive-plan").hidden = !!current.deletedAt;
+  if ($("#restore-plan")) $("#restore-plan").hidden = !current.deletedAt;
+  if ($("#trash-plan")) $("#trash-plan").hidden = !!current.deletedAt;
+  if(store?.kind==='files' && activeSpace?.layout==='files'){if($('#trash-plan'))$('#trash-plan').textContent='删除文档';if($('#restore-plan'))$('#restore-plan').hidden=true;}
+  if ($("#archive-plan")) $("#archive-plan").hidden = !!current.deletedAt;
   $$(".plan-toolbar button,.plan-toolbar select,.plan-toolbar input,#plan-title,#plan-summary,#plan-inspector input,#plan-inspector select,#image-button").forEach((el) => el.disabled = !!current.deletedAt);
   editor.setEditable(!current.deletedAt, false);
-  $("#archive-plan").textContent = current.status === "archived" ? "取消归档" : "归档计划";
+  if ($("#archive-plan")) $("#archive-plan").textContent = current.status === "archived" ? "取消归档" : "归档计划";
   updateMeta();
   renderAttachments();
   localPath();
 }
 function updateMeta() {
   if (!current) return;
-  $("#topbar-detail").textContent = current.title || "未命名计划";
-  $("#plan-state-pill").textContent = current.deletedAt ? "回收站 · 只读" : STATUSES[current.status];
-  $("#plan-date-label").textContent = current.startDate || current.dueDate ? `${current.startDate || "未设开始"} → ${current.dueDate || "未设截止"}` : "尚未排期";
-  $("#plan-folder-label").textContent = current.folder || "未分类";
-  $("#archive-plan").textContent = current.status === "archived" ? "取消归档" : "归档计划";
-  $("#plan-updated").textContent = "最近编辑 " + new Date(current.updatedAt).toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  const progress = taskProgress(current.doc);
-  $("#task-progress").innerHTML = progress.total ? `${progress.done} / ${progress.total} 项已完成<div class="task-track"><span style="width:${Math.round(progress.done / progress.total * 100)}%"></span></div>` : "正文中添加待办清单，即可跟踪进度。";
+  if ($("#plan-state-pill")) $("#plan-state-pill").textContent = current.deletedAt ? "回收站 · 只读" : STATUSES[current.status];
+  if ($("#plan-date-label")) $("#plan-date-label").textContent = current.startDate || current.dueDate ? `${current.startDate || "未设开始"} → ${current.dueDate || "未设截止"}` : "尚未排期";
+  if ($("#plan-folder-label")) $("#plan-folder-label").textContent = current.folder || "未分类";
+  if ($("#archive-plan")) $("#archive-plan").textContent = current.status === "archived" ? "取消归档" : "归档计划";
   const chars = plainText(current.doc).replace(/\s/g, "").length;
   $("#word-count").textContent = chars.toLocaleString("zh-CN") + " 字符";
 }
@@ -211,8 +193,7 @@ function renderRelations() {
 }
 function renderAttachments() {
   const attached = files.filter((f) => f.planId === current?.id && current.attachmentIds.includes(f.id));
-  $("#attachment-count").textContent = attached.length ? "· " + attached.length : "";
-  $("#attachment-list").innerHTML = attached.length ? attached.map((f) => `<div class="attachment-row">${icon("plan")}<button type="button" class="attachment-name" data-file="${f.id}">${esc(f.name)}</button><small>${fileSize(f.size)}</small><button type="button" data-remove-file="${f.id}" aria-label="移除附件：${esc(f.name)}" ${current.deletedAt ? "disabled" : ""}>×</button></div>`).join("") : '<p class="attachment-empty">可以从左下角导入任意格式的原始文件，也可以把文件拖入页面。</p>';
+  // 原始文件与附件区已从文档页移除；附件仍保存在数据层，可通过导入入口管理。
 }
 const fileSize = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MiB" : Math.max(1, Math.round(n / 1024)) + " KiB";
 async function openPlan(id) {
@@ -241,8 +222,7 @@ async function openPlan(id) {
   }
   store.setMeta("lastPlan", id).catch(() => {
   });
-  if (current.deletedAt) $("#plan-filter").value = "trash";
-  else if ($("#plan-filter").value === "trash") $("#plan-filter").value = "all";
+  if ($("#plan-filter")) { if (current.deletedAt) $("#plan-filter").value = "trash"; else if ($("#plan-filter").value === "trash") $("#plan-filter").value = "all"; }
   renderList();
   view("document");
   document.body.classList.remove("list-open");
@@ -251,14 +231,27 @@ async function openPlan(id) {
 function checkCapacity(add = 1) {
   if (plans.length + add > LIMITS.plans) throw new Error("当前版本最多保留 2000 份计划（含回收站）。请先导出备份。");
 }
+const RESEARCH_TEMPLATE_DOC = { type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "研究问题与假设" }] }, { type: "paragraph", content: [{ type: "text", text: "我希望回答什么问题？现有文献给出了哪些证据，仍存在哪些不确定性？" }] }, { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "行动与验证" }] }, { type: "taskList", content: [{ type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: "整理关键文献与可检验证据" }] }] }, { type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: "确定数据划分、基线与评价指标" }] }] }] }, { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "结果、复盘与下一步" }] }, { type: "paragraph" }] };
+async function applyResearchTemplate(entry) {
+  plans = await store.allPlans();
+  files = await store.allFiles();
+  const plan = plans.find((p) => p.relative_path === entry.path);
+  if (!plan) return;
+  current = null;
+  await openPlan(plan.id);
+  current.doc = clone(RESEARCH_TEMPLATE_DOC);
+  editor.commands.setContent(current.doc, { emitUpdate: false });
+  markDirty();
+  await flush();
+}
 async function addPlan(template = false) {
   if (!await flush()) return;
   checkCapacity();
   const p = newPlan(template ? "新的科研推进计划" : "未命名计划");
-  if (template) p.doc = { type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "研究问题与假设" }] }, { type: "paragraph", content: [{ type: "text", text: "我希望回答什么问题？现有文献给出了哪些证据，仍存在哪些不确定性？" }] }, { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "行动与验证" }] }, { type: "taskList", content: [{ type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: "整理关键文献与可检验证据" }] }] }, { type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: "确定数据划分、基线与评价指标" }] }] }] }, { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "结果、复盘与下一步" }] }, { type: "paragraph" }] };
+  if (template) p.doc = clone(RESEARCH_TEMPLATE_DOC);
   replacePlan(await store.putPlan(p, 0));
-  $("#plan-filter").value = "all";
-  $("#plan-search").value = "";
+  if ($("#plan-filter")) $("#plan-filter").value = "all";
+  if ($("#plan-search")) $("#plan-search").value = "";
   await openPlan(p.id);
   await explorer?.refresh();
   $("#plan-title").focus();
@@ -323,7 +316,6 @@ function calendarButton(p) {
 function drawGraph() {
   syncDraft();
   graphReset = renderGraph($("#plan-graph"), plans, current?.id, (id) => safe(openPlan)(id), $("#graph-search").value);
-  $("#recent-tags").innerHTML = recentTags(plans).map(([tag, count]) => `<button type="button" class="tag-chip" data-graph-tag="${esc(tag)}">${esc(tag)}<small>${count} 份</small></button>`).join("") || '<span class="empty-hint">为计划添加标签后，会在这里呈现关联。</span>';
 }
 function download(blob, name) {
   const url = URL.createObjectURL(blob), a = document.createElement("a");
@@ -453,8 +445,8 @@ async function runImport() {
       }
     }
     if (lastId) {
-      $("#plan-filter").value = "all";
-      $("#plan-search").value = "";
+      if ($("#plan-filter")) $("#plan-filter").value = "all";
+      if ($("#plan-search")) $("#plan-search").value = "";
       await openPlan(lastId);
     } else {
       fillFields();
@@ -639,14 +631,16 @@ function bind() {
       view(tabs[n].dataset.planView);
     }
   });
-  $("#new-plan").addEventListener("click", safe(() => addPlan()));
-  $("#plan-template").addEventListener("click", safe(() => {
+  $("#new-plan").addEventListener("click", (event) => toggleMenu("new-menu", event.currentTarget));
+  $$("#new-menu [data-new]").forEach((b) => b.addEventListener("click", safe(() => {
     closeMenus();
-    return addPlan(true);
-  }));
-  $("#plan-search").addEventListener("input", renderList);
-  $("#plan-filter").addEventListener("change", renderList);
-  $("#plan-sort").addEventListener("change", renderList);
+    const kind = b.dataset.new;
+    if (kind === "plan") return addPlan();
+    return explorer?.create(kind);
+  })));
+  $("#plan-search")?.addEventListener("input", renderList);
+  $("#plan-filter")?.addEventListener("change", renderList);
+  $("#plan-sort")?.addEventListener("change", renderList);
   $("#plans-list-toggle").addEventListener("click", () => {
     const open = document.body.classList.toggle("list-open");
     $("#plans-list-toggle").setAttribute("aria-expanded", String(open));
@@ -654,11 +648,11 @@ function bind() {
   document.body.classList.toggle("inspector-collapsed", window.innerWidth < 1281);
   function inspectorLabel() {
     const collapsed = document.body.classList.contains("inspector-collapsed");
-    $("#toggle-inspector").setAttribute("aria-expanded", String(!collapsed));
-    $("#toggle-inspector").setAttribute("aria-label", collapsed ? "展开文档信息与反向链接" : "收起文档信息与反向链接");
+    $("#toggle-inspector")?.setAttribute("aria-expanded", String(!collapsed));
+    $("#toggle-inspector")?.setAttribute("aria-label", collapsed ? "展开文档信息与反向链接" : "收起文档信息与反向链接");
   }
   inspectorLabel();
-  $("#toggle-inspector").addEventListener("click", () => {
+  $("#toggle-inspector")?.addEventListener("click", () => {
     document.body.classList.toggle("inspector-collapsed");
     inspectorLabel();
   });
@@ -695,12 +689,6 @@ function bind() {
     if (e.target.closest("[data-create-link]")) return createLinked($("#link-query").value, linkRange);
     const sug = e.target.closest("[data-suggestion]");
     if (sug) return pickSuggestion(Number(sug.dataset.suggestion));
-    const tag = e.target.closest("[data-graph-tag]");
-    if (tag) {
-      $("#graph-search").value = tag.dataset.graphTag;
-      drawGraph();
-      return;
-    }
     const extra = e.target.closest("[data-calendar-date]");
     if (extra) {
       const date = extra.dataset.calendarDate, eligible = plans.filter((p) => !p.deletedAt && p.status !== "archived" && (p.startDate || p.dueDate) <= date && (p.dueDate || p.startDate) >= date);
@@ -710,16 +698,16 @@ function bind() {
     if (!e.target.closest(".s-menu-anchor")) closeMenus();
     if (!e.target.closest("#wiki-suggestions,#plan-editor")) hideSuggestions();
   }));
-  for (const [id, key] of [["plan-title", "title"], ["plan-summary", "summary"], ["plan-folder", "folder"], ["plan-tags", "tags"]]) $("#" + id).addEventListener("input", () => {
+  for (const [id, key] of [["plan-title", "title"], ["plan-summary", "summary"]]) $("#" + id).addEventListener("input", () => {
     if (current.deletedAt) return;
-    current[key] = key === "tags" ? [...new Set($("#" + id).value.split(/[,，;；]/).map((x) => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 20) : $("#" + id).value;
+    current[key] = $("#" + id).value;
     markDirty();
   });
   $("#plan-title").addEventListener("change", safe(async () => {
     const id = current.id, title = current.title;
     if (await flush()) await renameReferences(id, title);
   }));
-  for (const [id, key] of [["plan-start", "startDate"], ["plan-due", "dueDate"], ["plan-status", "status"]]) $("#" + id).addEventListener("change", () => {
+  for (const [id, key] of [["plan-start", "startDate"], ["plan-due", "dueDate"]]) $("#" + id).addEventListener("change", () => {
     const value = $("#" + id).value, start = id === "plan-start" ? value : current.startDate, due = id === "plan-due" ? value : current.dueDate;
     if (start && due && start > due) {
       $("#" + id).value = current[key];
@@ -744,17 +732,13 @@ function bind() {
   $("#wiki-button").addEventListener("click", () => showLinkDialog());
   $("#link-query").addEventListener("input", renderLinkResults);
   $("#wiki-suggestions").addEventListener("mousedown", (e) => e.preventDefault());
-  for (const [button, menu] of [["export-button", "export-menu"], ["plan-more", "plan-more-menu"], ["table-button", "table-menu"]]) $("#" + button).addEventListener("click", (e) => toggleMenu(menu, e.currentTarget));
+  for (const [button, menu] of [["table-button", "table-menu"]]) $("#" + button)?.addEventListener("click", (e) => toggleMenu(menu, e.currentTarget));
   $$("[data-table]").forEach((b) => b.addEventListener("click", () => {
     const c = editor.chain().focus();
     ({ insert: () => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }), row: () => c.addRowAfter(), column: () => c.addColumnAfter(), remove: () => c.deleteTable() })[b.dataset.table]().run();
     closeMenus();
   }));
   $$("[data-export]").forEach((b) => b.addEventListener("click", safe(() => exportFile(b.dataset.export))));
-  $("#duplicate-plan").addEventListener("click", safe(() => {
-    closeMenus();
-    return copyCurrent();
-  }));
   $("#save-copy").addEventListener("click", safe(copyCurrent));
   $("#reload-plan").addEventListener("click", safe(async () => {
     if (!window.confirm("载入已保存版本并放弃当前未保存的修改？")) return;
@@ -767,7 +751,7 @@ function bind() {
     files = await store.allFiles();
     await openPlan(id);
   }));
-  for (const [id, action] of [["archive-plan", "archive"], ["trash-plan", "trash"], ["restore-plan", "restore"]]) $("#" + id).addEventListener("click", safe(async () => {
+  for (const [id, action] of [["archive-plan", "archive"], ["trash-plan", "trash"], ["restore-plan", "restore"]]) $("#" + id)?.addEventListener("click", safe(async () => {
     closeMenus();
     if (!await flush()) return;
     if(action==='trash' && store.kind==='files' && activeSpace?.layout==='files'){
@@ -783,7 +767,7 @@ function bind() {
     changeVersion++;
     current.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
     await saveDraft();
-    $("#plan-filter").value = current.deletedAt ? "trash" : "all";
+    if ($("#plan-filter")) $("#plan-filter").value = current.deletedAt ? "trash" : "all";
     fillFields();
     renderList();
     renderRelations();
@@ -947,11 +931,9 @@ async function boot() {
     feedback(plans.length ? (store.kind==='files'?"已保存到本地":"已保存到此浏览器") : "空白计划 · 编辑后保存");
     if(store.kind==='files'){
       if(space.layout==='files'){
-        $('#plan-filter option[value="trash"]')?.remove();if($('#plan-filter').value==='trash')$('#plan-filter').value='all';
-        const list=$('#plan-list'),controls=$('.plan-list-controls'),index=document.createElement('details');index.className='vault-plan-index';
-        const summary=document.createElement('summary');summary.textContent='按计划状态查看';index.append(summary);list.before(index);index.append(controls,list);
-        const host=document.createElement('div');index.before(host);$('.plan-list-heading h2').textContent='工作空间文件';
-        explorer=mountExplorer(host,{client:window.LexiVaultSpace,space,beforeChange:flush,onChange:refreshLocalFiles,onOpen:async entry=>{
+        $('#plan-filter option[value="trash"]')?.remove();if (($('#plan-filter')?.value || 'all')==='trash' && $('#plan-filter')) $('#plan-filter').value='all';
+        const host=document.createElement('div');$('.plan-list-pane').append(host);$('.plan-list-heading h2').textContent='工作空间文件';        $('#new-folder')?.removeAttribute('hidden');$('#new-note')?.removeAttribute('hidden');$('#new-plan-doc')?.setAttribute('hidden','');$('#new-plan-doc')?.previousElementSibling?.setAttribute('hidden','');
+        explorer=mountExplorer(host,{client:window.LexiVaultSpace,space,beforeChange:flush,onChange:refreshLocalFiles,noteTemplates:[{id:'research',label:'科研计划模板',desc:'研究问题与假设 · 行动与验证 · 结果复盘'}],onTemplateCreated:(entry,templateId)=>templateId==='research'?applyResearchTemplate(entry):null,entryFilter:e=>e.kind==='folder'||(e.kind==='markdown'&&!!e.plan_id&&!e.reading_document_id),warningsFilter:w=>{const hit=(explorer?.entries||[]).find(x=>x.path===w.path);return !!hit&&hit.kind==='markdown'&&!!hit.plan_id&&!hit.reading_document_id;},onOpen:async entry=>{
           if(!await flush())return;
           if(entry.kind==='markdown'){plans=await store.allPlans();files=await store.allFiles();const plan=plans.find(p=>p.relative_path===entry.path);if(plan){current=null;await openPlan(plan.id);}}
           else if(entry.kind==='pdf' && entry.document_id)location.href='reader.html?document='+encodeURIComponent(entry.document_id);
@@ -960,6 +942,7 @@ async function boot() {
         }});
         $('#plan-search').addEventListener('input',event=>explorer.search(event.target.value));
       }
+      if(space.layout!=='files'){$('#new-folder')?.setAttribute('hidden','');$('#new-note')?.setAttribute('hidden','');$('#new-plan-doc')?.removeAttribute('hidden');$('#new-plan-doc')?.previousElementSibling?.removeAttribute('hidden');}
       localPath();
       fileRefresh=setInterval(()=>void refreshLocalFiles(),2000);
       window.addEventListener('focus',()=>void refreshLocalFiles());

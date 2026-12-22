@@ -23,7 +23,9 @@ pycparser==3.12
 pydantic==2.14.1
 pydantic_core==2.50.1
 Pygments==2.21.0
+pillow==12.3.0
 pypdf==6.21.1
+pypdfium2==5.8.0
 pytest==9.1.1
 pywin32==312; sys_platform == 'win32'
 Send2Trash==2.1.0

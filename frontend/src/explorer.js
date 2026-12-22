@@ -1,5 +1,5 @@
 import {icon} from './suite.js';
-export function mountExplorer(container,{client,space,onOpen=()=>{},onChange=()=>{},beforeChange=async()=>true}={}){
+export function mountExplorer(container,{client,space,onOpen=()=>{},onChange=()=>{},beforeChange=async()=>true,entryFilter=()=>true,warningsFilter=()=>true,noteTemplates=[],onTemplateCreated=null}={}){
   let entries=[],selected=client.directory || '',closed=false,refreshing=false,filter='',serial=0;
   let selectedPath=selected;
   const expanded=new Set(),searchCollapsed=new Set();
@@ -28,7 +28,61 @@ export function mountExplorer(container,{client,space,onOpen=()=>{},onChange=()=
   function show(title,build){dialog.replaceChildren();const h=document.createElement('h2');h.textContent=title;const close=button('关闭','close',()=>dialog.close());const head=document.createElement('div');head.className='dialog-heading';head.append(h,close);dialog.append(head);build(dialog);dialog.showModal();}
   function formField(parent,label,value=''){const id='vault-field-'+Math.random().toString(36).slice(2),l=document.createElement('label');l.htmlFor=id;l.textContent=label;const input=document.createElement('input');input.id=id;input.value=value;input.maxLength=200;parent.append(l,input);return input;}
   function folderSelect(parent,labelText,value=selected){const label=document.createElement('label'),select=document.createElement('select');label.textContent=labelText;select.id='vault-folder-'+Math.random().toString(36).slice(2);label.htmlFor=select.id;select.add(new Option('工作空间根目录',''));entries.filter(e=>e.kind==='folder').forEach(e=>select.add(new Option(e.path,e.path)));select.value=value;parent.append(label,select);return select;}
-  function create(kind){show(kind==='folder'?'新建文件夹':'新建笔记',body=>{const folder=folderSelect(body,'创建位置'),name=formField(body,kind==='folder'?'文件夹名称':'文件名',kind==='folder'?'':'未命名笔记.md');const createButton=button('创建',null,async()=>{let filename=name.value.trim();if(kind==='markdown'&&!filename.toLowerCase().endsWith('.md'))filename+='.md';await mutation(async()=>{const result=await client.request(base,{method:'POST',body:JSON.stringify({parent:folder.value,name:filename,kind})});dialog.close();select(folder.value);await refresh();if(kind==='markdown'){const entry=entries.find(e=>e.path===result.path);if(entry){await onChange();await onOpen(entry);}}});});body.append(createButton);});}
+  function uniqueNoteName(folderPath){
+    const taken=new Set(entries.filter(e=>e.path.split('/').slice(0,-1).join('/')===folderPath).map(e=>e.name.toLowerCase()));
+    for(let i=1;i<1000;i++){const name=i===1?'未命名笔记.md':`未命名笔记 ${i}.md`;if(!taken.has(name.toLowerCase()))return name;}
+    return `未命名笔记 ${Date.now()}.md`;
+  }
+  function create(kind){
+    show(kind==='folder'?'新建文件夹':'新建笔记',body=>{
+      const isNote=kind==='markdown';
+      let defaultName=isNote?uniqueNoteName(selected):'';
+      const folder=folderSelect(body,'创建位置'),name=formField(body,'文件名',defaultName);
+      if(!isNote)name.placeholder='新建文件夹';
+      folder.addEventListener('change',()=>{if(isNote && (name.value.trim()===''||name.value===defaultName)){defaultName=uniqueNoteName(folder.value);name.value=defaultName;}});
+      let templateId='';
+      if(isNote && noteTemplates.length){
+        const label=document.createElement('label');label.textContent='内容模板';
+        const picker=document.createElement('div');picker.className='vault-template-picker';picker.setAttribute('role','radiogroup');picker.setAttribute('aria-label','内容模板');
+        const choices=[{id:'',label:'空白笔记',desc:'从一页空白开始写'},...noteTemplates];
+        choices.forEach((choice,idx)=>{
+          const option=document.createElement('button');option.type='button';option.className='vault-template-option';
+          option.setAttribute('role','radio');option.setAttribute('aria-checked',String(idx===0));option.dataset.template=choice.id;
+          if(idx===0)option.classList.add('is-selected');
+          const title=document.createElement('strong');title.textContent=choice.label;
+          const desc=document.createElement('span');desc.textContent=choice.desc||'';
+          option.append(title,desc);
+          option.addEventListener('click',()=>{templateId=choice.id;picker.querySelectorAll('.vault-template-option').forEach(el=>{const on=el===option;el.classList.toggle('is-selected',on);el.setAttribute('aria-checked',String(on));});});
+          picker.append(option);
+        });
+        body.append(label,picker);
+      }
+      const errBox=document.createElement('p');errBox.className='vault-dialog-error';errBox.setAttribute('role','alert');errBox.hidden=true;body.append(errBox);
+      const createButton=button('创建',null,async()=>{
+        errBox.hidden=true;
+        let filename=name.value.trim();
+        if(isNote&&!filename.toLowerCase().endsWith('.md'))filename+='.md';
+        if(!filename){errBox.textContent=isNote?'请输入文件名。':'请输入文件夹名称。';errBox.hidden=false;name.focus();return;}
+        try{
+          await mutation(async()=>{
+            const result=await client.request(base,{method:'POST',body:JSON.stringify({parent:folder.value,name:filename,kind})});
+            dialog.close();select(folder.value);await refresh();
+            if(isNote){
+              const entry=entries.find(e=>e.path===result.path);
+              if(entry){
+                await onChange();
+                if(templateId && onTemplateCreated) await onTemplateCreated(entry,templateId);
+                else await onOpen(entry);
+              }
+            }
+          });
+        }catch(error){
+          errBox.textContent=error.message||'创建失败。';errBox.hidden=false;
+        }
+      });
+      body.append(createButton);
+    });
+  }
   const base=`/api/workspaces/${space.id}/files`;
   function actions(entry){show('文件操作：'+entry.name,body=>{
     const name=formField(body,'重命名',entry.name);body.append(button('保存名称',null,()=>mutation(async()=>{const parent=entry.path.split('/').slice(0,-1).join('/'),destination=[parent,name.value.trim()].filter(Boolean).join('/');await client.request(base+'/move',{method:'POST',body:JSON.stringify({source:entry.path,destination})});dialog.close();})));
@@ -37,8 +91,7 @@ export function mountExplorer(container,{client,space,onOpen=()=>{},onChange=()=
   });}
   async function upload(files){if(!files.length)return;await mutation(async()=>{const form=new FormData();form.append('directory',selected);for(const file of files)form.append('files',file,file.name);await client.request(base+'/upload',{method:'POST',body:form});message('已保存到 '+(selected || '工作空间根目录'));});}
   picker.addEventListener('change',()=>void upload([...picker.files]).catch(error=>message(error.message,true)).finally(()=>picker.value=''));
-  toolbar.append(button('新建笔记','plan',()=>create('markdown')),button('新建文件夹','folder',()=>create('folder')),button('导入文件','upload',()=>picker.click()),button('刷新文件树','redo',()=>refresh()));
-  const rootButton=button(space.name,'folder',()=>select(''));const rootName=document.createElement('span');rootName.textContent=space.name;rootButton.append(rootName);rootButton.classList.add('vault-root');root.append(toolbar,rootButton,location,tree,feedback,picker);
+  const rootButton=button(space.name,'folder',()=>select(''));const rootName=document.createElement('span');rootName.textContent=space.name;rootButton.append(rootName);rootButton.classList.add('vault-root');root.append(rootButton,location,tree,feedback,picker);
   function render(){
     tree.replaceChildren();
     const term=filter.trim().toLowerCase();
@@ -77,7 +130,7 @@ export function mountExplorer(container,{client,space,onOpen=()=>{},onChange=()=
   }
   function dropTarget(target,directory){target.addEventListener('dragover',event=>{event.preventDefault();event.stopPropagation();target.classList.add('is-drop-target');});target.addEventListener('dragleave',()=>target.classList.remove('is-drop-target'));target.addEventListener('drop',event=>{event.preventDefault();event.stopPropagation();target.classList.remove('is-drop-target');const destinationFolder=typeof directory==='function'?directory():directory;const source=event.dataTransfer.getData('application/x-lexivault-path');if(source){const name=source.split('/').pop();void mutation(()=>client.request(base+'/move',{method:'POST',body:JSON.stringify({source,destination:[destinationFolder,name].filter(Boolean).join('/')})})).catch(error=>message(error.message,true));}else{select(destinationFolder);void upload([...event.dataTransfer.files]).catch(error=>message(error.message,true));}});}
   dropTarget(rootButton,'');dropTarget(tree,()=>selected);
-  async function refresh(){if(closed || refreshing)return;refreshing=true;try{const data=await client.request(base);if(closed)return;entries=data.entries || [];if(selected && !entries.some(e=>e.kind==='folder'&&e.path===selected))selected='';if(!entries.some(e=>e.path===selectedPath))selectedPath='';client.directory=selected;render();if(data.warnings?.length)message(data.warnings.map(w=>w.path+': '+w.message).join('；'),true);else if(feedback.classList.contains('is-error'))message('');}catch(error){message(error.message,true);}finally{refreshing=false;}}
+  async function refresh(){if(closed || refreshing)return;refreshing=true;try{const data=await client.request(base);if(closed)return;entries=(data.entries || []).filter(entryFilter);if(selected && !entries.some(e=>e.kind==='folder'&&e.path===selected))selected='';if(!entries.some(e=>e.path===selectedPath))selectedPath='';client.directory=selected;render();const warns=(data.warnings || []).filter(warningsFilter);if(warns.length)message(warns.map(w=>w.path+': '+w.message).join('；'),true);else if(feedback.classList.contains('is-error'))message('');}catch(error){message(error.message,true);}finally{refreshing=false;}}
   const timer=setInterval(()=>void refresh(),3000);void refresh();
-  return {refresh,get entries(){return entries;},get directory(){return selected;},search(value){if(filter!==value)searchCollapsed.clear();filter=value;render();},destroy(){closed=true;clearInterval(timer);pane.removeEventListener('click',clearOnBlank);dialog.remove();root.remove();}};
+  return {refresh,create,get entries(){return entries;},get directory(){return selected;},search(value){if(filter!==value)searchCollapsed.clear();filter=value;render();},destroy(){closed=true;clearInterval(timer);pane.removeEventListener('click',clearOnBlank);dialog.remove();root.remove();}};
 }

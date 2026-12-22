@@ -146,11 +146,6 @@ function renameLinkTitles(doc, id, title) {
   walk(doc);
   return changed;
 }
-function recentTags(plans) {
-  const tags = /* @__PURE__ */ new Map();
-  plans.filter((p) => !p.deletedAt && Date.parse(p.updatedAt) > Date.now() - 14 * 864e5).forEach((p) => p.tags.forEach((t) => tags.set(t, (tags.get(t) || 0) + 1)));
-  return [...tags].sort((a, b) => b[1] - a[1]).slice(0, 8);
-}
 function seedPlans() {
   const t = (text) => ({ type: "text", text }), p = (...c2) => ({ type: "paragraph", content: c2.map((x) => typeof x === "string" ? t(x) : x) }), h = (text) => ({ type: "heading", attrs: { level: 2 }, content: [t(text)] }), w = (plan) => ({ type: "wikiLink", attrs: { targetId: plan.id, title: plan.title, alias: "" } });
   const a = newPlan("秋季科研推进计划"), b = newPlan("分子图学习阅读路线"), c = newPlan("预训练方法阅读笔记"), d = newPlan("组会准备 · 第三周");
@@ -187,7 +182,6 @@ export {
   normalizeTitle,
   plainText,
   plusDays,
-  recentTags,
   renameLinkTitles,
   resolveTitle,
   seedPlans,

@@ -8,6 +8,7 @@ from ..api.v1.catalog import catalog_router
 from ..api.v1.discovery import discovery_router
 from ..api.v1.documents import documents_router
 from ..api.v1.files import files_router
+from ..api.v1.graph import graph_router
 from ..api.v1.models import models_router
 from ..api.v1.plans import plan_router
 from ..api.v1.workspace import workspace_router
@@ -39,6 +40,7 @@ def register_routes(app, registry, accounts, token, notify, start_watcher, liste
     app.include_router(plan_router(registry))
     app.include_router(files_router(registry))
     app.include_router(documents_router(registry, notify, accounts, token, listeners))
+    app.include_router(graph_router(app.state.graph))
 
     @app.get("/")
     def index():

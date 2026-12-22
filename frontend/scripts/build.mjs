@@ -30,7 +30,7 @@ for (const name of await readdir('dist')) {
   if (!html.includes('src="account-client.js"')) await writeFile(file,html.replace('</head>','<script src="account-client.js" defer></script></head>'));
 }
 await rm("dist/generated", { recursive: true, force: true });
-await build({ entryPoints: { plans: "src/plans/app.js", discover: "src/discover/app.js", reader: "src/reader/app.js", "suite-pages": "src/prototypes.js", designs: "src/designs.js" }, outdir: "dist/generated", bundle: true, format: "esm", splitting: true, minify: true, target: ["es2022"], define:{__PDFJS_WORKER_URL__:JSON.stringify('/vendor/'+pdfWorkerName)}, legalComments: "linked", logLevel: "info" });
+await build({ entryPoints: { plans: "src/plans/app.js", discover: "src/discover/app.js", reader: "src/reader/app.js", graph: "src/graph/app.js", "suite-pages": "src/prototypes.js", designs: "src/designs.js" }, outdir: "dist/generated", bundle: true, format: "esm", splitting: true, minify: true, target: ["es2022"], define:{__PDFJS_WORKER_URL__:JSON.stringify('/vendor/'+pdfWorkerName)}, legalComments: "linked", logLevel: "info" });
 await cp("src/reader/reader.css", "dist/reader.css");
 await cp("src/explorer.css", "dist/explorer.css");
 await build({entryPoints:["src/sidebar-standalone.js"],outfile:"dist/sidebar.js",bundle:true,format:"iife",minify:true,target:["es2022"],charset:"utf8",logLevel:"info"});

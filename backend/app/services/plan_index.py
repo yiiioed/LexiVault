@@ -2,7 +2,6 @@
 
 import json
 import re
-import uuid
 
 from ..core.exceptions import StoreError
 from ..db.database import begin_write
@@ -67,19 +66,18 @@ class PlanIndex:
                         or (note_docs.get(linked.group(1)) if linked else None)
                     )
                     if not identity:
+                        # 隔离：只有带 lexivault_plan 标记、已登记为计划、或已关联阅读笔记的
+                        # Markdown 才属于计划模块。文件夹里其它方式放入的 md 不索引、不展示。
                         matches = [
                             r["id"]
                             for r in rows.values()
                             if r["content_hash"] == digest(data)
                             and not within(self.root, r["rel_path"]).is_file()
                         ]
-                        identity = (
-                            matches[0]
-                            if len(matches) == 1
-                            else uuid.uuid5(
-                                uuid.NAMESPACE_URL, self.workspace.id + ":plan:" + relative
-                            ).hex
-                        )
+                        if len(matches) == 1:
+                            identity = matches[0]
+                        else:
+                            continue
                     if identity in found:
                         errors[identity] = "发现多份相同身份的计划文件，请先整理副本。"
                         continue

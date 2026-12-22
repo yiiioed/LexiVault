@@ -1,0 +1,909 @@
+{
+  "data": [
+    {
+      "id": "k1",
+      "name": "LiFePO₄",
+      "x": 165,
+      "y": 270,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": true,
+      "aliases": [
+        "LFP",
+        "LiFePO4"
+      ],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k2",
+      "name": "循环稳定性",
+      "x": 95,
+      "y": 420,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k3",
+      "name": "倍率性能",
+      "x": 340,
+      "y": 120,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k4",
+      "name": "电荷转移电阻",
+      "x": 130,
+      "y": 585,
+      "origin": "personal",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [
+        "charge-transfer resistance"
+      ],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k5",
+      "name": "电化学阻抗谱",
+      "x": 520,
+      "y": 670,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k6",
+      "name": "碳包覆",
+      "x": 290,
+      "y": 690,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k7",
+      "name": "机器学习",
+      "x": 550,
+      "y": 95,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [
+        "machine learning"
+      ],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k8",
+      "name": "界面退化",
+      "x": 190,
+      "y": 115,
+      "origin": "personal",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [
+        "interfacial degradation"
+      ],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k9",
+      "name": "相关性",
+      "x": 735,
+      "y": 105,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k10",
+      "name": "NMC622",
+      "x": 70,
+      "y": 180,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k11",
+      "name": "NMC811",
+      "x": 70,
+      "y": 335,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k12",
+      "name": "图神经网络",
+      "x": 820,
+      "y": 240,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [
+        "GNN",
+        "graph neural network"
+      ],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k13",
+      "name": "深度学习",
+      "x": 850,
+      "y": 390,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [
+        "deep learning"
+      ],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k14",
+      "name": "气候变化",
+      "x": 835,
+      "y": 565,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k15",
+      "name": "公共政策",
+      "x": 705,
+      "y": 685,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "k16",
+      "name": "2 型糖尿病",
+      "x": 900,
+      "y": 110,
+      "origin": "system",
+      "type": "keyword",
+      "pinned": false,
+      "aliases": [],
+      "definition": "",
+      "enabled": false,
+      "deleted": false
+    },
+    {
+      "id": "p1",
+      "name": "Carbon-coated LiFePO₄ cathodes",
+      "x": 300,
+      "y": 290,
+      "type": "paper",
+      "author": "演示作者",
+      "year": 2025,
+      "version": "mock-v1",
+      "valid": true,
+      "abstract": "【虚构示例】Carbon-coated LiFePO₄ cathodes。本示例讨论LiFePO₄、循环稳定性、倍率性能、碳包覆，用于演示主题证据定位。",
+      "pages": [
+        "【虚构示例】Carbon-coated LiFePO₄ cathodes。本示例讨论LiFePO₄、循环稳定性、倍率性能、碳包覆、电荷转移电阻，用于演示主题证据定位。",
+        "【虚构正文】本文讨论界面阻抗、实验可重复性、Transformer、NMC622、图神经网络、学习算法、稳健性评估。Transformer 在神经网络架构中用于演示消歧。"
+      ]
+    },
+    {
+      "id": "p2",
+      "name": "Rate capability of olivine cathodes",
+      "x": 265,
+      "y": 495,
+      "type": "paper",
+      "author": "演示作者",
+      "year": 2025,
+      "version": "mock-v1",
+      "valid": true,
+      "abstract": "【虚构示例】Rate capability of olivine cathodes。本示例讨论LiFePO₄、循环稳定性、倍率性能、电化学阻抗谱，用于演示主题证据定位。 【虚构摘要】稳健性评估。",
+      "pages": [
+        "【虚构示例】Rate capability of olivine cathodes。本示例讨论LiFePO₄、循环稳定性、倍率性能、电荷转移电阻、电化学阻抗谱，用于演示主题证据定位。",
+        "【虚构正文】本文讨论界面阻抗、实验可重复性、Transformer、NMC622、图神经网络、学习算法、稳健性评估。Transformer 在神经网络架构中用于演示消歧。"
+      ]
+    },
+    {
+      "id": "p3",
+      "name": "Interfacial degradation in layered oxides",
+      "x": 210,
+      "y": 210,
+      "type": "paper",
+      "author": "演示作者",
+      "year": 2025,
+      "version": "mock-v1",
+      "valid": true,
+      "abstract": "【虚构示例】Interfacial degradation in layered oxides。本示例讨论NMC622、NMC811、循环稳定性，用于演示主题证据定位。",
+      "pages": [
+        "【虚构示例】Interfacial degradation in layered oxides。本示例讨论NMC622、NMC811、界面退化、循环稳定性，用于演示主题证据定位。",
+        "【虚构正文】本文讨论界面阻抗、实验可重复性、Transformer、NMC622、图神经网络、学习算法、稳健性评估。Transformer 在神经网络架构中用于演示消歧。"
+      ]
+    },
+    {
+      "id": "p4",
+      "name": "Carbon interfaces and electrochemical impedance",
+      "x": 425,
+      "y": 525,
+      "type": "paper",
+      "author": "演示作者",
+      "year": 2025,
+      "version": "mock-v1",
+      "valid": true,
+      "abstract": "【虚构示例】Carbon interfaces and electrochemical impedance。本示例讨论LiFePO₄、电化学阻抗谱、碳包覆，用于演示主题证据定位。",
+      "pages": [
+        "【虚构示例】Carbon interfaces and electrochemical impedance。本示例讨论LiFePO₄、电荷转移电阻、电化学阻抗谱、碳包覆、界面退化，用于演示主题证据定位。",
+        "【虚构正文】本文讨论界面阻抗、实验可重复性、Transformer、NMC622、图神经网络、学习算法、稳健性评估。Transformer 在神经网络架构中用于演示消歧。"
+      ]
+    },
+    {
+      "id": "p5",
+      "name": "Graph neural networks for scientific data",
+      "x": 660,
+      "y": 290,
+      "type": "paper",
+      "author": "演示作者",
+      "year": 2025,
+      "version": "mock-v1",
+      "valid": true,
+      "abstract": "【虚构示例】Graph neural networks for scientific data。本示例讨论机器学习、图神经网络、深度学习、相关性，用于演示主题证据定位。",
+      "pages": [
+        "【虚构示例】Graph neural networks for scientific data。本示例讨论机器学习、图神经网络、深度学习、相关性，用于演示主题证据定位。",
+        "【虚构正文】本文讨论界面阻抗、实验可重复性、Transformer、NMC622、图神经网络、学习算法、稳健性评估。Transformer 在神经网络架构中用于演示消歧。"
+      ]
+    },
+    {
+      "id": "p6",
+      "name": "Learning representations of complex systems",
+      "x": 680,
+      "y": 420,
+      "type": "paper",
+      "author": "演示作者",
+      "year": 2025,
+      "version": "mock-v1",
+      "valid": true,
+      "abstract": "【虚构示例】Learning representations of complex systems。本示例讨论机器学习、图神经网络、深度学习、相关性，用于演示主题证据定位。",
+      "pages": [
+        "【虚构示例】Learning representations of complex systems。本示例讨论机器学习、图神经网络、深度学习、相关性，用于演示主题证据定位。",
+        "【虚构正文】本文讨论界面阻抗、实验可重复性、Transformer、NMC622、图神经网络、学习算法、稳健性评估。Transformer 在神经网络架构中用于演示消歧。"
+      ]
+    },
+    {
+      "id": "p7",
+      "name": "Climate change and public policy",
+      "x": 680,
+      "y": 555,
+      "type": "paper",
+      "author": "演示作者",
+      "year": 2025,
+      "version": "mock-v1",
+      "valid": true,
+      "abstract": "【虚构示例】Climate change and public policy。本示例讨论气候变化、公共政策、相关性，用于演示主题证据定位。",
+      "pages": [
+        "【虚构示例】Climate change and public policy。本示例讨论气候变化、公共政策、相关性，用于演示主题证据定位。",
+        "【虚构正文】本文讨论界面阻抗、实验可重复性、Transformer、NMC622、图神经网络、学习算法、稳健性评估。Transformer 在神经网络架构中用于演示消歧。"
+      ]
+    },
+    {
+      "id": "p8",
+      "name": "An observational study of diabetes",
+      "x": 690,
+      "y": 180,
+      "type": "paper",
+      "author": "演示作者",
+      "year": 2025,
+      "version": "mock-v1",
+      "valid": true,
+      "abstract": "【虚构示例】An observational study of diabetes。本示例讨论2 型糖尿病、相关性，用于演示主题证据定位。",
+      "pages": [
+        "【虚构示例】An observational study of diabetes。本示例讨论2 型糖尿病、相关性、机器学习，用于演示主题证据定位。",
+        "【虚构正文】本文讨论界面阻抗、实验可重复性、Transformer、NMC622、图神经网络、学习算法、稳健性评估。Transformer 在神经网络架构中用于演示消歧。"
+      ]
+    },
+    {
+      "id": "k17",
+      "type": "keyword",
+      "name": "实验可重复性",
+      "origin": "system",
+      "aliases": [],
+      "definition": "实验结果可以重复获得。",
+      "enabled": false,
+      "deleted": false,
+      "x": 450,
+      "y": 100
+    },
+    {
+      "id": "k18",
+      "type": "keyword",
+      "name": "Transformer（神经网络）",
+      "origin": "system",
+      "aliases": [
+        "Transformer"
+      ],
+      "definition": "神经网络架构",
+      "x": 450,
+      "y": 140
+    },
+    {
+      "id": "k19",
+      "type": "keyword",
+      "name": "Transformer（变压器）",
+      "origin": "system",
+      "aliases": [
+        "Transformer"
+      ],
+      "definition": "电气设备",
+      "x": 450,
+      "y": 180
+    }
+  ],
+  "links": [
+    {
+      "id": "e0",
+      "paper": "p1",
+      "keyword": "k1",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "LiFePO₄",
+          "version": "abstract-mock-v1",
+          "offset": 20
+        }
+      ]
+    },
+    {
+      "id": "e1",
+      "paper": "p1",
+      "keyword": "k2",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "循环稳定性",
+          "version": "abstract-mock-v1",
+          "offset": 50
+        }
+      ]
+    },
+    {
+      "id": "e2",
+      "paper": "p1",
+      "keyword": "k3",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "倍率性能",
+          "version": "abstract-mock-v1",
+          "offset": 56
+        }
+      ]
+    },
+    {
+      "id": "e3",
+      "paper": "p1",
+      "keyword": "k6",
+      "source": "dual",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "碳包覆",
+          "version": "abstract-mock-v1",
+          "offset": 61
+        },
+        {
+          "kind": "manual",
+          "text": "碳包覆",
+          "version": "mock-v1",
+          "page": 1,
+          "offset": 61
+        }
+      ]
+    },
+    {
+      "id": "e4",
+      "paper": "p1",
+      "keyword": "k4",
+      "source": "manual",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "manual",
+          "text": "电荷转移电阻",
+          "version": "mock-v1",
+          "page": 1,
+          "offset": 65
+        }
+      ]
+    },
+    {
+      "id": "e5",
+      "paper": "p2",
+      "keyword": "k1",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "LiFePO₄",
+          "version": "abstract-mock-v1",
+          "offset": 47
+        }
+      ]
+    },
+    {
+      "id": "e6",
+      "paper": "p2",
+      "keyword": "k2",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "循环稳定性",
+          "version": "abstract-mock-v1",
+          "offset": 55
+        }
+      ]
+    },
+    {
+      "id": "e7",
+      "paper": "p2",
+      "keyword": "k3",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "倍率性能",
+          "version": "abstract-mock-v1",
+          "offset": 61
+        }
+      ]
+    },
+    {
+      "id": "e8",
+      "paper": "p2",
+      "keyword": "k4",
+      "source": "manual",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "manual",
+          "text": "电荷转移电阻",
+          "version": "mock-v1",
+          "page": 1,
+          "offset": 66
+        }
+      ]
+    },
+    {
+      "id": "e9",
+      "paper": "p2",
+      "keyword": "k5",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "电化学阻抗谱",
+          "version": "abstract-mock-v1",
+          "offset": 66
+        }
+      ]
+    },
+    {
+      "id": "e10",
+      "paper": "p3",
+      "keyword": "k10",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "NMC622",
+          "version": "abstract-mock-v1",
+          "offset": 53
+        }
+      ]
+    },
+    {
+      "id": "e11",
+      "paper": "p3",
+      "keyword": "k11",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "NMC811",
+          "version": "abstract-mock-v1",
+          "offset": 60
+        }
+      ]
+    },
+    {
+      "id": "e12",
+      "paper": "p3",
+      "keyword": "k8",
+      "source": "manual",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "manual",
+          "text": "界面退化",
+          "version": "mock-v1",
+          "page": 1,
+          "offset": 67
+        }
+      ]
+    },
+    {
+      "id": "e13",
+      "paper": "p3",
+      "keyword": "k2",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "循环稳定性",
+          "version": "abstract-mock-v1",
+          "offset": 67
+        }
+      ]
+    },
+    {
+      "id": "e14",
+      "paper": "p4",
+      "keyword": "k1",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "LiFePO₄",
+          "version": "abstract-mock-v1",
+          "offset": 59
+        }
+      ]
+    },
+    {
+      "id": "e15",
+      "paper": "p4",
+      "keyword": "k4",
+      "source": "manual",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "manual",
+          "text": "电荷转移电阻",
+          "version": "mock-v1",
+          "page": 1,
+          "offset": 67
+        }
+      ]
+    },
+    {
+      "id": "e16",
+      "paper": "p4",
+      "keyword": "k5",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "电化学阻抗谱",
+          "version": "abstract-mock-v1",
+          "offset": 67
+        }
+      ]
+    },
+    {
+      "id": "e17",
+      "paper": "p4",
+      "keyword": "k6",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "碳包覆",
+          "version": "abstract-mock-v1",
+          "offset": 74
+        }
+      ]
+    },
+    {
+      "id": "e18",
+      "paper": "p4",
+      "keyword": "k8",
+      "source": "manual",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "manual",
+          "text": "界面退化",
+          "version": "mock-v1",
+          "page": 1,
+          "offset": 85
+        }
+      ]
+    },
+    {
+      "id": "e19",
+      "paper": "p5",
+      "keyword": "k7",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "机器学习",
+          "version": "abstract-mock-v1",
+          "offset": 53
+        }
+      ]
+    },
+    {
+      "id": "e20",
+      "paper": "p5",
+      "keyword": "k12",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "图神经网络",
+          "version": "abstract-mock-v1",
+          "offset": 58
+        }
+      ]
+    },
+    {
+      "id": "e21",
+      "paper": "p5",
+      "keyword": "k13",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "深度学习",
+          "version": "abstract-mock-v1",
+          "offset": 64
+        }
+      ]
+    },
+    {
+      "id": "e22",
+      "paper": "p5",
+      "keyword": "k9",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "相关性",
+          "version": "abstract-mock-v1",
+          "offset": 69
+        }
+      ]
+    },
+    {
+      "id": "e23",
+      "paper": "p6",
+      "keyword": "k7",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "机器学习",
+          "version": "abstract-mock-v1",
+          "offset": 55
+        }
+      ]
+    },
+    {
+      "id": "e24",
+      "paper": "p6",
+      "keyword": "k12",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "图神经网络",
+          "version": "abstract-mock-v1",
+          "offset": 60
+        }
+      ]
+    },
+    {
+      "id": "e25",
+      "paper": "p6",
+      "keyword": "k13",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "深度学习",
+          "version": "abstract-mock-v1",
+          "offset": 66
+        }
+      ]
+    },
+    {
+      "id": "e26",
+      "paper": "p6",
+      "keyword": "k9",
+      "source": "dual",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "相关性",
+          "version": "abstract-mock-v1",
+          "offset": 71
+        },
+        {
+          "kind": "manual",
+          "text": "相关性",
+          "version": "mock-v1",
+          "page": 1,
+          "offset": 71
+        }
+      ]
+    },
+    {
+      "id": "e27",
+      "paper": "p7",
+      "keyword": "k14",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "气候变化",
+          "version": "abstract-mock-v1",
+          "offset": 44
+        }
+      ]
+    },
+    {
+      "id": "e28",
+      "paper": "p7",
+      "keyword": "k15",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "公共政策",
+          "version": "abstract-mock-v1",
+          "offset": 49
+        }
+      ]
+    },
+    {
+      "id": "e29",
+      "paper": "p7",
+      "keyword": "k9",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "相关性",
+          "version": "abstract-mock-v1",
+          "offset": 54
+        }
+      ]
+    },
+    {
+      "id": "e30",
+      "paper": "p8",
+      "keyword": "k16",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "2 型糖尿病",
+          "version": "abstract-mock-v1",
+          "offset": 46
+        }
+      ]
+    },
+    {
+      "id": "e31",
+      "paper": "p8",
+      "keyword": "k9",
+      "source": "auto",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "auto",
+          "text": "相关性",
+          "version": "abstract-mock-v1",
+          "offset": 53
+        }
+      ]
+    },
+    {
+      "id": "e32",
+      "paper": "p8",
+      "keyword": "k7",
+      "source": "manual",
+      "excluded": false,
+      "evidence": [
+        {
+          "kind": "manual",
+          "text": "机器学习",
+          "version": "mock-v1",
+          "page": 1,
+          "offset": 57
+        }
+      ]
+    }
+  ],
+  "path": "C:\\Literature (演示)",
+  "scenario": "normal"
+}
