@@ -9,6 +9,7 @@ function initSidebar() {
     return aside[CONTROLLER];
   }
   const surface = document.getElementById("sidebar-surface"), shell = document.querySelector("[data-sidebar-shell]"), main = document.querySelector("[data-sidebar-main]"), mobileButton = document.getElementById("nav-open"), scrim = document.getElementById("sidebar-scrim");
+  const brand = aside.querySelector(".lv-brand");
   let mode = readMode(), mobileOpen = false, theme = readTheme();
   function readMode() {
     try {
@@ -41,6 +42,10 @@ function initSidebar() {
     main?.toggleAttribute("inert", onMobile && mobileOpen);
     if (scrim) scrim.hidden = !(onMobile && mobileOpen);
     mobileButton?.setAttribute("aria-expanded", String(onMobile && mobileOpen));
+    const brandExpanded = onMobile ? mobileOpen : expanded;
+    brand.title = brandExpanded ? "收起侧边栏" : "展开侧边栏";
+    brand.setAttribute("aria-label", brand.title);
+    brand.setAttribute("aria-expanded", String(brandExpanded));
     surface.disabled = onMobile;
     surface.tabIndex = onMobile ? -1 : 0;
     surface.setAttribute("aria-expanded", String(expanded));
@@ -91,6 +96,7 @@ function initSidebar() {
     if (meta) meta.content = theme === "dark" ? "#242320" : "#f9f7f2";
     document.querySelectorAll("[data-design-src]").forEach((img) => img.setAttribute("href", "design-assets/" + img.dataset.designSrc + "-" + theme + ".png"));
   }
+  brand.addEventListener("click", () => mobile() ? closeMobile(true) : toggle());
   surface.addEventListener("click", toggle);
   aside.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.target.closest(".lv-popover,a,button,input,select,textarea,label,[contenteditable],summary")) return;

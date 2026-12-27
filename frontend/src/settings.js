@@ -69,7 +69,7 @@ export function initSettings(sidebar) {
     if (dialog.open) dialog.close();
     window.dispatchEvent(new Event('lexivault:models-changed'));
   });
-  document.getElementById('settings-button')?.addEventListener('click', () => open());
+  document.getElementById('settings-button')?.addEventListener('click', () => open('account'));
   dialog.querySelector('header button').onclick = () => dialog.close();
   dialog.addEventListener('close', () => { panel.replaceChildren(); active = ''; });
   for (const [id, title] of Object.entries(tabs)) {

@@ -5,7 +5,7 @@ function sidebarMarkup(active) {
   return `<aside class="lv-sidebar" id="sidebar" aria-label="工作空间导航">
   <button type="button" class="lv-sidebar-surface" id="sidebar-surface" data-sidebar-toggle aria-label="展开侧边栏" aria-expanded="false" aria-controls="sidebar-content" title="点击空白处展开侧边栏"><span class="lv-sr-only">展开或收起侧边栏</span></button>
   <div class="lv-sidebar-content" id="sidebar-content">
-    <a class="lv-brand" href="home.html" aria-label="LexiVault 工作空间" title="LexiVault">${logo}<span class="lv-label lv-wordmark">LexiVault</span></a>
+    <button type="button" class="lv-brand" aria-label="展开侧边栏" aria-controls="sidebar-content">${logo}<span class="lv-label lv-wordmark">LexiVault</span></button>
     <div class="lv-sidebar-middle">
       <nav class="lv-navigation" aria-label="主要功能">${FEATURES.map(([id, label, href, glyph]) => `<a class="lv-nav-link${id === active ? " is-active" : ""}" href="${href}" data-module="${id}" data-feature="${id}" data-workspace-route ${id === active ? 'aria-current="page"' : ""} aria-label="${label}" title="${label}">${sidebarIcon(glyph)}<span class="lv-label">${label}</span></a>`).join("")}</nav>
       <div class="lv-extras">

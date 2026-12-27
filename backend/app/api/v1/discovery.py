@@ -9,6 +9,7 @@ from fastapi import APIRouter, Query, Request
 from ...core.exceptions import StoreError
 from ...integrations.arxiv import Arxiv
 from ...integrations.openalex import OpenAlex, require_key
+from ...integrations.public_literature import Crossref, EuropePMC
 from ...schemas.discovery import Acquisition, Provider
 from ...services.credential_service import CredentialVault
 from ...services.discovery_service import acquire, search_papers
@@ -32,6 +33,7 @@ async def credential_body(request):
 def discovery_router(registry, notify, accounts):
     router = APIRouter(tags=["discovery"])
     arxiv, openalex = Arxiv(), OpenAlex()
+    public_sources = {"crossref": Crossref(), "europepmc": EuropePMC()}
     credentials = CredentialVault(accounts.path)
 
     @router.get("/api/discovery/openalex/credential")
@@ -74,11 +76,12 @@ def discovery_router(registry, notify, accounts):
             openalex,
             credentials,
             request.state.user["id"],
+            public_sources,
         )
 
     @router.post("/api/workspaces/{workspace_id}/discovery/{provider}/acquire")
     async def acquire_paper(workspace_id: str, provider: Provider, body: Acquisition, request: Request):
-        source, key = arxiv, None
+        source, key = public_sources.get(provider, arxiv), None
         if provider == "openalex":
             source = openalex
             key = require_key(

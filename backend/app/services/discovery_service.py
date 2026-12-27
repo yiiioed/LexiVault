@@ -50,8 +50,10 @@ def acquire(workspace, source, selection, provider="arxiv", key=None):
     if provider == "arxiv":
         if paper_id(identity) != identity or paper_family(identity) == identity:
             raise StoreError("请选择有明确版本的 arXiv 检索结果。", 422)
-    elif work_id(identity) != identity:
+    elif provider == "openalex" and work_id(identity) != identity:
         raise StoreError("请选择有效的 OpenAlex 检索结果。", 422)
+    elif provider not in {"arxiv", "openalex"} and source.identity(identity) != identity:
+        raise StoreError("请选择有效的文献检索结果。", 422)
     directory = selection.directory
     if not user_path(workspace.root, directory, True).is_dir():
         raise StoreError("目标文件夹不存在，请先创建。", 404)
@@ -86,8 +88,9 @@ def acquire(workspace, source, selection, provider="arxiv", key=None):
 
     filename = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", paper["title"][:100]).strip(" .")
     # Include the version in the filename and avoid reserved Windows basenames.
-    label = "OpenAlex" if provider == "openalex" else "arXiv"
-    filename = f"{label} {identity.replace('/', ' ')}{(' - ' + filename) if filename else ''}.pdf"
+    label = {"arxiv": "arXiv", "openalex": "OpenAlex", "crossref": "Crossref", "europepmc": "Europe PMC"}[provider]
+    safe_identity = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", identity)[:100]
+    filename = f"{label} {safe_identity}{(' - ' + filename) if filename else ''}.pdf"
     with workspace.lock:
         document, existing = acquisition_state(workspace, provider, identity, selection.separate_version)
         if existing:
@@ -114,10 +117,19 @@ def acquire(workspace, source, selection, provider="arxiv", key=None):
 
 
 def search_papers(
-    provider, query, year_from, year_to, sort, start, limit, arxiv, openalex, credentials, user_id
+    provider, query, year_from, year_to, sort, start, limit, arxiv, openalex, credentials, user_id,
+    public_sources=None,
 ):
     if year_from > year_to:
         raise StoreError("结束年份不能早于起始年份。", 422)
+    if not query.strip():
+        raise StoreError("请输入关键词、论文标题或编号。", 422)
+    if provider in (public_sources or {}):
+        data = public_sources[provider].search(query.strip(), year_from, year_to, sort, start, min(limit, 1000 - start))
+        return {"total": data["total"], "items": [
+            {name: value for name, value in paper.items() if name != "public_pdf_urls"}
+            for paper in data["items"]
+        ]}
     if provider == "openalex":
         if start % limit:
             raise StoreError("OpenAlex 请按整页请求结果。", 422)

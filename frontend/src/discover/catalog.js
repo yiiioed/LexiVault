@@ -1,5 +1,4 @@
-// Requirements checked against the linked official documentation on 2026-10-16.
-// These describe future adapters; this frontend never calls a provider API.
+// Provider descriptions; live adapters call the backend rather than remote APIs.
 export const PROVIDERS = [
   {
     id: 'semantic', name: 'Semantic Scholar', short: 'S2', domain: 'semanticscholar.org',
@@ -23,6 +22,15 @@ export const PROVIDERS = [
     note: '公共接口无需注册；Polite 方式提供联系邮箱；Metadata Plus 方式需要订阅者自己的 Token。',
     docs: 'https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/', setup: 'https://www.crossref.org/documentation/metadata-plus/metadata-plus-keys/',
     setupLabel: '了解 Plus Token', technical: 'REST API；mailto；Plus 使用 Crossref-Plus-API-Token 请求头。'
+  },
+  {
+    id: 'europepmc', name: 'Europe PMC', short: 'EP', domain: 'europepmc.org',
+    scope: '生物医学、生命科学与相关预印本', access: '题录、摘要与开放 PDF（如有）',
+    description: '检索 Europe PMC 收录的生物医学与生命科学文献，包括 PubMed 题录和相关预印本。仅尝试获取接口明确标注开放的 PDF；其他记录可保存题录。',
+    modes: [['public', '公开 API · 无需任何凭据']], fields: [],
+    note: '无需注册或 API Key。开放全文不一定提供 PDF；付费全文和仅提供网页的记录会保留题录与来源链接。',
+    docs: 'https://europepmc.org/RestfulWebService', setup: 'https://github.com/ropensci/europepmc',
+    setupLabel: '查看 GitHub 开源客户端', technical: 'Europe PMC REST API；检索、年份、排序与游标分页。'
   },
   {
     id: 'arxiv', name: 'arXiv', short: 'aX', domain: 'arxiv.org',

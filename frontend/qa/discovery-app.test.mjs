@@ -9,6 +9,85 @@ import { PAPER_FIXTURES } from './discovery-fixtures.mjs';
 EXAMPLE_PAPERS.push(...PAPER_FIXTURES);
 const html=await readFile(new URL('../dist/discover.html',import.meta.url),'utf8');
 
+test('clicking the source name and Apply checks it, keeps other sources and uses the visible query', async t => {
+ const w=domEnv(html,'http://127.0.0.1:8000/discover.html').window;
+ const q=selector=>w.document.querySelector(selector), searches=[];
+ let finishInitialRead;
+ const initialRead=new Promise(resolve=>{finishInitialRead=resolve;});
+ let reads=0;
+ w.LexiVaultSpace={available:true,userId:'source-click',async request(path){
+   if(path.endsWith('/credential'))return ++reads===1 ? initialRead : {configured:false};
+   searches.push(new URL(path,w.location.href));
+   return {total:0,items:[]};
+ }};
+ const app=initDiscovery();t.after(()=>{app.destroy();w.close();});
+ const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+ const open=async()=>{q('#source-settings').click();await tick();};
+ const apply=()=>q('#source-config-form button[type=submit]').click();
+ q('#discovery-query').value='numerical analysis';
+ await open();
+ q('#provider-tab-crossref').click();
+ assert.equal(q('#source-enable-crossref').checked,true);
+ assert.equal(q('#source-enable-arxiv').checked,true);
+ assert.equal(q('#source-selection-count').textContent,'已选 2 个');
+ q('#provider-tab-europepmc').click();
+ q('label[for="source-enable-arxiv"] span').click();
+ apply();
+ assert.equal(q('#source-config-dialog').open,false);
+ finishInitialRead({configured:true});await tick();
+ assert.equal(w.localStorage.getItem('lexivault.discovery.source.source-click'),'crossref,europepmc');
+ assert.deepEqual(searches.map(url=>url.pathname),['/api/discovery/crossref/search','/api/discovery/europepmc/search']);
+ assert.ok(searches.every(url=>url.searchParams.get('query')==='numerical analysis'));
+ await open();
+ q('#provider-tab-arxiv').click();
+ q('#source-config-dialog [data-close-dialog]').click();
+ await open();
+ assert.equal(q('#source-enable-arxiv').checked,false);
+ assert.equal(q('#source-enable-europepmc').checked,true);
+ assert.equal(q('#source-enable-crossref').checked,true);
+});
+
+test('keyless Crossref and Europe PMC work in existing source dialog and acquisition queue', async t => {
+ const dom=domEnv(html,'http://127.0.0.1:8000/discover.html'),w=dom.window,d=w.document;
+ const q=s=>d.querySelector(s), calls=[];
+ const paper=(id,extra={})=>({id,title:'Shared paper',authors:['Author'],year:2024,abstract:'Abstract',tags:[],doi:'10.1234/shared',...extra});
+ w.localStorage.setItem('lexivault.discovery.source.researcher','crossref,europepmc,openalex');
+ w.LexiVaultSpace={available:true,userId:'researcher',current:{id:'space',name:'Space',layout:'files'},async request(path,options){
+  calls.push(path);
+  if(path.includes('/credential'))return {configured:false};
+  if(path.endsWith('/files'))return {entries:[]};
+  if(path.includes('/crossref/search'))return {total:1,items:[paper('10.1234/shared',{source_url:'https://doi.org/10.1234/shared'})]};
+  if(path.includes('/europepmc/search'))return {total:1,items:[paper('MED:123',{pdf_available:true,is_oa:true,source_url:'https://europepmc.org/article/MED/123'})]};
+  if(path.endsWith('/europepmc/acquire')){
+   assert.deepEqual(JSON.parse(options.body),{id:'MED:123',directory:'',separate_version:false});
+   return {status:'downloaded',document:{id:'doc',file_available:true,rel_path:'Europe PMC MED 123.pdf'}};
+  }
+  throw new Error('Unexpected request '+path);
+ }};
+ const app=initDiscovery();t.after(()=>{app.destroy();w.close();});
+ const wait=async f=>{for(let i=0;i<80;i++){if(f())return;await new Promise(r=>setTimeout(r,5));}assert.fail('keyless sources timed out');};
+ const submit=sel=>q(sel).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+ await wait(()=>q('#source-settings-status').textContent.includes('Europe PMC'));
+ assert.doesNotMatch(q('#source-settings-status').textContent,/OpenAlex/);
+ q('#source-settings').click();await wait(()=>!q('#source-config-form button[type=submit]').disabled);
+ for(const id of ['crossref','europepmc'])assert.equal(q(`[data-source-enable][value="${id}"]`).disabled,false);
+ assert.equal(q('#source-mode-crossref').disabled,true);
+ assert.equal(q('#source-crossref-key').disabled,true);
+ submit('#source-config-form');
+ assert.equal(q('#source-config-dialog').open,false);
+ q('#discovery-query').value='Shared paper';submit('#discovery-search-form');
+ await wait(()=>q('[data-toggle-paper]'));
+ assert.equal(d.querySelectorAll('.d-paper').length,1);
+ assert.match(q('.d-paper-meta').textContent,/Crossref.*Europe PMC/);
+ assert.equal(q('.d-paper details a').href,'https://europepmc.org/article/MED/123');
+ q('[data-toggle-paper]').click();q('#confirm-acquisition').click();
+ await wait(()=>q('#acquisition-dialog').open);submit('#acquisition-form');
+ await wait(()=>q('#discovery-queue a[href^="reader.html"]'));
+ assert.ok(calls.some(p=>p.endsWith('/europepmc/acquire')));
+ assert.ok(calls.some(p=>p.includes('/crossref/search')));
+ assert.match(q('#discovery-queue').textContent,/已入库/);
+});
+
 test('live discovery restores applied filters after reload and persists reset', () => {
  let storage = {};
  function visit(check) {
@@ -118,7 +197,7 @@ test('combined sources filter and deduplicate across batches, retain partial res
  const input=(sel,v)=>{const el=q(sel);el.checked=v;el.dispatchEvent(new w.Event('change',{bubbles:true}));};
  await wait(()=>q('#source-settings-status').textContent.includes('OpenAlex'));
  q('#source-settings').click();await wait(()=>!q('#source-config-form button[type=submit]').disabled);
- assert.ok(q('#source-enable-crossref').disabled);assert.ok(q('#source-enable-arxiv').checked&&q('#source-enable-openalex').checked);
+ assert.equal(q('#source-enable-crossref').disabled,false);assert.ok(q('#source-enable-arxiv').checked&&q('#source-enable-openalex').checked);
  submit('#source-config-form');await wait(()=>!q('#source-config-dialog').open);
  q('#discovery-query').value='example';submit('#discovery-search-form');
  await wait(()=>d.querySelectorAll('.d-paper').length===3);
@@ -230,12 +309,12 @@ test('a refreshed OpenAlex page restores the saved source through account status
  assert.ok(calls.every(call => !call.options.body && !call.options.headers));
 });
 test('discovery is real HTML matching the three work areas with a explicitly supplied test results',t=>{
- const u=setup(t);assert.equal(u.d.querySelectorAll('.lv-nav-link').length,5);assert.equal(u.q('.prototype-design'),null);assert.ok(u.q('.d-filters'));assert.ok(u.q('.d-results'));assert.ok(u.q('.d-queue'));assert.equal(u.d.querySelectorAll('[data-source-enable]').length,5);assert.equal(u.d.querySelectorAll('.d-paper').length,5);assert.equal(u.q('.s-topbar'),null);assert.equal(u.q('.d-sourcebar'),null);assert.equal(u.q('.d-demo-notice'),null);assert.ok(u.q('.d-toolbar #nav-open'));assert.ok(u.q('#source-config-dialog [data-source-enable]'));assert.match(u.q('.d-results-footnote').textContent,/检索/);assert.equal(u.q('#acquisition-dialog').open,false);assert.ok(u.q('.d-filters #source-settings'));assert.equal(u.q('#download-settings'),null);assert.equal(u.q('.d-sourcebar #source-settings'),null);assert.equal(u.d.querySelectorAll('#acquisition-fix-path').length,1);assert.doesNotMatch(u.q('.d-filters').textContent,/入库位置\s*$/);
+ const u=setup(t);assert.equal(u.d.querySelectorAll('.lv-nav-link').length,5);assert.equal(u.q('.prototype-design'),null);assert.ok(u.q('.d-filters'));assert.ok(u.q('.d-results'));assert.ok(u.q('.d-queue'));assert.equal(u.d.querySelectorAll('[data-source-enable]').length,6);assert.equal(u.d.querySelectorAll('.d-paper').length,5);assert.equal(u.q('.s-topbar'),null);assert.equal(u.q('.d-sourcebar'),null);assert.equal(u.q('.d-demo-notice'),null);assert.ok(u.q('.d-toolbar #nav-open'));assert.ok(u.q('#source-config-dialog [data-source-enable]'));assert.match(u.q('.d-results-footnote').textContent,/检索/);assert.equal(u.q('#acquisition-dialog').open,false);assert.ok(u.q('.d-filters #source-settings'));assert.equal(u.q('#download-settings'),null);assert.equal(u.q('.d-sourcebar #source-settings'),null);assert.equal(u.d.querySelectorAll('#acquisition-fix-path').length,1);assert.doesNotMatch(u.q('.d-filters').textContent,/入库位置\s*$/);
 });
 test('source tabs support arrow keys, show only appropriate fields and keep cancelled edits out',t=>{
  const u=setup(t);u.click('#source-settings');u.click('#provider-tab-crossref');u.input('#source-mode-crossref','polite','change');
  assert.equal(u.q('[data-field-wrapper="crossref.email"]').hidden,false);assert.equal(u.q('[data-field-wrapper="crossref.key"]').hidden,true);assert.equal(u.q('#source-crossref-email').required,true);
- u.q('#provider-tab-crossref').dispatchEvent(new u.w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));assert.equal(u.q('#provider-tab-arxiv').getAttribute('aria-selected'),'true');assert.equal(u.q('#provider-panel-arxiv').hidden,false);assert.match(u.q('#provider-panel-arxiv').textContent,/无需填写 Key/);
+ u.q('#provider-tab-crossref').dispatchEvent(new u.w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));assert.equal(u.q('#provider-tab-europepmc').getAttribute('aria-selected'),'true');assert.equal(u.q('#provider-panel-europepmc').hidden,false);assert.match(u.q('#provider-panel-europepmc').textContent,/无需填写 Key/);
  u.q('#source-config-dialog').close();u.click('#source-settings');assert.equal(u.q('#source-mode-crossref').value,'public');
 });
 test('source choices stay in the configuration dialog and apply together without keeping cancelled changes',t=>{

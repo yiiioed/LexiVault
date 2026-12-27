@@ -5,14 +5,16 @@ import { icon } from '../suite.js';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
 })[character]);
-const providers = { arxiv: 'arXiv', openalex: 'OpenAlex' };
+const providers = { arxiv: 'arXiv', openalex: 'OpenAlex', crossref: 'Crossref', europepmc: 'Europe PMC' };
 const credentialURL = '/api/discovery/openalex/credential';
 function sourceLink(paper) {
-  if (paper.provider === 'openalex') {
+  if (paper.provider !== 'arxiv') {
     try {
       const url = new URL(paper.source_url);
       if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
     } catch { /* use the canonical record */ }
+    if (paper.provider === 'crossref') return 'https://doi.org/' + paper.id.split('/').map(encodeURIComponent).join('/');
+    if (paper.provider === 'europepmc') return 'https://europepmc.org/article/' + paper.id.split(':').map(encodeURIComponent).join('/');
     return 'https://openalex.org/' + encodeURIComponent(paper.id);
   }
   return 'https://arxiv.org/abs/' + paper.id.split('/').map(encodeURIComponent).join('/');
@@ -36,7 +38,7 @@ export function initLiveDiscovery(space) {
   const dialog = q('#acquisition-dialog'), queue = new Map();
   const workspace = space.current?.layout === 'files' ? space.current : null;
   let papers = [], total = 0, page = 1, query = '', request, acquiring = false, loadingFolders = false, toastTimer;
-  let selectedSources = ['arxiv'], openAlexConfigured = false, keyRequest;
+  let selectedSources = ['arxiv'], openAlexConfigured = false, keyRequest, selectionApplied = false;
   const sourcePreference = space.userId ? 'lexivault.discovery.source.' + space.userId : null;
   const filterKey = 'lexivault.discovery.filters.' + (space.userId || 'guest');
   const oa = q('#filter-open-access'), pdf = q('#filter-has-pdf');
@@ -148,7 +150,11 @@ export function initLiveDiscovery(space) {
         if(request!==pending || pending.signal.aborted)return;
         b.items.push(...data.items.map(p=>({...p,provider:id})));
         b.start+=b.limit;b.more=b.start<Math.min(1000,data.total);b.error='';
-      }catch(e){if(request===pending)b.error=providers[id]+'：'+e.message;}
+      }catch(e){
+        if(request!==pending)return;
+        const outdated=e.status===422 && (id==='crossref'||id==='europepmc') && e.message==='工作空间操作失败。';
+        b.error=providers[id]+'：'+(outdated?'当前服务可能尚未加载新来源，请重启 LexiVault 后端并刷新页面。':e.message);
+      }
     }));
     if(request!==pending || pending.signal.aborted)return;
     failures=[...batches.values()].map(b=>b.error).filter(Boolean);
@@ -298,9 +304,30 @@ export function initLiveDiscovery(space) {
   const keyInput = q('#source-openalex-key');
   const applySource = q('#source-config-form button[type=submit]');
   const sourceMemoryStatus = q('#source-config-memory-status');
+  q('#source-config-dialog .d-dialog-intro').textContent='点击左侧来源即可加入检索，也可以在上方勾选或取消。点击“应用来源”后生效。';
+  sourceMemoryStatus.parentElement.replaceChildren('浏览器会记住当前账号选中的来源。OpenAlex 的 Key 经验证后加密保存在本机。',sourceMemoryStatus);
+  const clearInput = q('#clear-source-credentials');
+  clearInput.textContent = '清空输入';
+  on(clearInput,'click',()=>{
+    for(const input of all('#source-config-form [data-credential-source]'))input.value='';
+    sourceMemoryStatus.textContent=' 已清空输入，已保存的 Key 仍然有效。';
+  });
+  const alexMode=q('#source-mode-openalex');
+  alexMode.replaceChildren(new window.Option('使用个人 API Key','key'));
+  alexMode.disabled=true;
+  q('#source-help-openalex-key').textContent='首次使用 OpenAlex 需填写 Key。已绑定时留空即可沿用。';
+  q('#provider-panel-openalex .d-provider-description').textContent='检索跨学科论文、作者与机构。本项目使用个人 API Key 访问 OpenAlex。';
+  // The connected Crossref adapter uses its keyless public API only.
+  const crossrefMode = q('#source-mode-crossref');
+  crossrefMode.value = 'public'; crossrefMode.disabled = true;
+  for (const field of all('[data-field-wrapper^="crossref."]')) {
+    field.hidden = true;
+    for (const input of field.querySelectorAll('input')) input.disabled = true;
+  }
+  q('#provider-panel-crossref .d-provider-note').textContent = '已接入无需 Key 的公共接口，可检索并保存题录。当前不使用 Polite 邮箱或 Plus Token，也不自动下载出版商全文。';
   const compatibility = document.createElement('form');
   compatibility.id = 'live-source-form'; compatibility.hidden = true;
-  compatibility.innerHTML = '<select id="live-discovery-source"><option value="arxiv">arXiv</option><option value="openalex">OpenAlex</option></select><input id="live-openalex-key" type="password"><button type="submit">应用来源</button><p id="live-source-error"></p>';
+  compatibility.innerHTML = '<select id="live-discovery-source">'+Object.entries(providers).map(([id,name])=>`<option value="${id}">${name}</option>`).join('')+'</select><input id="live-openalex-key" type="password"><button type="submit">应用来源</button><p id="live-source-error"></p>';
   sourceDialog.append(compatibility);
   const sourceChoice = q('#live-discovery-source'), compatibilityKey = q('#live-openalex-key');
   const compatibilityApply = q('#live-source-form button[type=submit]');
@@ -325,12 +352,28 @@ export function initLiveDiscovery(space) {
     }
     sourceChoice.value=ids[0];selectSourceTab(ids[0]);
   }
-  for (const button of all('[data-provider-tab]')) on(button, 'click', () => selectSourceTab(button.dataset.providerTab));
-  for (const input of all('[data-source-enable]')) on(input, 'change', () => {
+  function updateDraft() {
+    sourceError.hidden=true;
+    sourceMemoryStatus.textContent='';
     q('#source-selection-count').textContent = `已选 ${checkedSources().length} 个`;
+  }
+  for (const button of all('[data-provider-tab]')) {
+    const id=button.dataset.providerTab;
+    const input=q('#source-enable-'+id);
+    button.disabled=!Object.hasOwn(providers,id);
+    if(button.disabled)button.querySelector('small').textContent='尚未接入';
+    on(button, 'click', () => {
+      selectSourceTab(id);
+      input.checked=true;
+      updateDraft();
+    });
+  }
+  for (const input of all('[data-source-enable]')) on(input, 'change', () => {
+    if(input.checked)selectSourceTab(input.value);
+    updateDraft();
   });
   function renderSource() {
-    q('#source-settings-status').textContent=selectedSources.map(id=>id==='arxiv'?'arXiv · 无需 API Key':'OpenAlex · '+(openAlexConfigured?'Key 已配置':'请绑定 Key')).join('、');
+    q('#source-settings-status').textContent=selectedSources.map(id=>id==='openalex'?'OpenAlex · '+(openAlexConfigured?'Key 已配置':'请绑定 Key'):providers[id]+' · 无需 API Key').join('、');
     q('#source-selection-count').textContent='已选 '+checkedSources().length+' 个';
     searchInput.placeholder='输入关键词、论文标题或编号…';
   }
@@ -346,7 +389,8 @@ export function initLiveDiscovery(space) {
   }
   function useProvider(ids) {
     selectedSources=Array.isArray(ids)?ids:[ids];renderSource();void search();
-    try{if(sourcePreference)window.localStorage.setItem(sourcePreference,selectedSources.join(','));}catch{}
+    try{if(sourcePreference)window.localStorage.setItem(sourcePreference,selectedSources.join(','));}catch{return false;}
+    return Boolean(sourcePreference);
   }
   async function credentialRequest(options, busyText) {
     if (keyRequest) return null;
@@ -372,6 +416,7 @@ export function initLiveDiscovery(space) {
   }
   on(sourceButton, 'click', () => {
     setProviderSelection(selectedSources); compatibilityKey.value = ''; keyInput.value = '';
+    updateDraft();
     sourceFields(); sourceDialog.showModal(); q(`#provider-tab-${selectedSources[0]}`)?.focus();
     void credentialRequest({}, '正在读取配置…');
   });
@@ -381,17 +426,22 @@ export function initLiveDiscovery(space) {
   async function applyProvider(nextProvider, entered) {
     nextProvider=Array.isArray(nextProvider)?nextProvider:[nextProvider];
     if (!nextProvider.length) { sourceProblem('请至少选择一个已接入的来源。'); return; }
-    if (nextProvider.some(id=>!Object.hasOwn(providers,id))) { sourceProblem('该来源尚未接入真实检索，请先选择 arXiv 或 OpenAlex。'); return; }
+    if (nextProvider.some(id=>!Object.hasOwn(providers,id))) { sourceProblem('该来源尚未接入真实检索，请选择已接入的来源。'); return; }
     if (nextProvider.includes('openalex') && !entered && !openAlexConfigured) {
-      sourceProblem('请输入 OpenAlex API Key。'); keyInput.focus(); return;
+      selectSourceTab('openalex');
+      sourceProblem('请输入 OpenAlex API Key，或在上方取消勾选 OpenAlex 后应用其他来源。'); keyInput.focus(); return;
     }
     if (nextProvider.includes('openalex') && entered) {
       keyInput.value = ''; compatibilityKey.value = ''; sourceError.hidden = true;
       const saved = await credentialRequest({ method: 'PUT', body: JSON.stringify({ key: entered }) }, '正在验证并保存…');
       if (!saved?.configured || !sourceDialog.open) return;
     }
-    setProviderSelection(nextProvider); useProvider(nextProvider);
-    sourceDialog.close(); notify(`已选择 ${sourceNames()}。`);
+    selectionApplied=true;
+    query=searchInput.value.trim();
+    setProviderSelection(nextProvider);
+    const persisted=useProvider(nextProvider);
+    sourceDialog.close();
+    notify(`已选择 ${sourceNames()}。`+(persisted?'':'仅本页生效。')+(query?'':'请输入关键词检索。'));
   }
   on(q('#live-source-form'), 'submit', async event => {
     event.preventDefault();
@@ -406,8 +456,11 @@ export function initLiveDiscovery(space) {
   on(removeKey, 'click', async () => {
     const removed = await credentialRequest({ method: 'DELETE' }, '正在移除…');
     if (!removed || removed.configured) return;
-    setProviderSelection('arxiv'); useProvider('arxiv'); keyInput.value = ''; compatibilityKey.value = ''; sourceFields();
-    q('#provider-tab-arxiv')?.focus(); notify('已移除当前账号保存的 OpenAlex Key。');
+    const remaining=selectedSources.filter(id=>id!=='openalex');
+    const ids=remaining.length?remaining:['arxiv'];
+    selectionApplied=true;
+    setProviderSelection(ids); useProvider(ids); keyInput.value = ''; compatibilityKey.value = ''; sourceFields();
+    q('#provider-tab-'+ids[0])?.focus(); notify('已移除当前账号保存的 OpenAlex Key。');
   });
   on(q('#acquisition-fix-sources'), 'click', () => { dialog.close(); sourceButton.click(); });
   on(window, 'lexivault:account-ended', () => {
@@ -425,9 +478,10 @@ export function initLiveDiscovery(space) {
   setProviderSelection(selectedSources);renderSource();renderResults();renderPagination();
   if(space.userId&&preferred.includes('openalex')){
     void space.request(credentialURL,{signal:lifecycle.signal}).then(state=>{
-      if(lifecycle.signal.aborted||sourceDialog.open)return;
+      if(lifecycle.signal.aborted||sourceDialog.open||selectionApplied)return;
       openAlexConfigured=state.configured===true;
-      const ids=openAlexConfigured?preferred:['arxiv'];
+      const ready=preferred.filter(id=>id!=='openalex'||openAlexConfigured);
+      const ids=ready.length?ready:['arxiv'];
       if(ids.join(',')!==selectedSources.join(',')){setProviderSelection(ids);useProvider(ids);}else renderSource();
     }).catch(()=>{});
   }

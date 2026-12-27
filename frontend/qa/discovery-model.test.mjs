@@ -6,8 +6,9 @@ import { PAPER_FIXTURES } from './discovery-fixtures.mjs';
 EXAMPLE_PAPERS.push(...PAPER_FIXTURES);
 const initialState = () => ({...emptyInitialState(),queue:['molecular-review','self-supervised-graph'],filters:{...emptyInitialState().filters,query:'graph neural networks molecular pretraining'}});
 
-test('five providers have distinct documented public and credential requirements',()=>{
- assert.equal(PROVIDERS.length,5);assert.equal(PROVIDERS.find(p=>p.id==='arxiv').fields.length,0);
+test('six providers have distinct documented public and credential requirements',()=>{
+ assert.equal(PROVIDERS.length,6);assert.equal(PROVIDERS.find(p=>p.id==='arxiv').fields.length,0);
+ assert.equal(PROVIDERS.find(p=>p.id==='europepmc').fields.length,0);
  const p=PROVIDERS.find(p=>p.id==='crossref');assert.deepEqual(visibleFields(p,'polite').map(f=>f.id),['email']);assert.deepEqual(visibleFields(p,'plus').map(f=>f.id),['key']);
  assert.equal(configurationIssues(['openalex'],{openalex:'basic'},{}).length,0);
  assert.equal(configurationIssues(['openalex'],{openalex:'cursor'},{}).length,1);

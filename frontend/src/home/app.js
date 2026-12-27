@@ -286,7 +286,7 @@ import { showProjectSources } from './project-citations.js';
     }
     menu.append(button('管理模型','popover-item manage-models',() => { closePopovers(); modelSettings.open(); }));
     const online = !!selected?.provider;
-    $('.local-mode').replaceChildren(el('i','status-dot'),document.createTextNode(selected?.online ? '在线模式' : '本地模式'));
+
     $('#scope-button').parentElement.hidden = online;
     $('#context-list').hidden = online;
     $('.scope-caption').textContent = online ? '仅使用本次对话，不读取工作空间文件' : '仅依据所选资料回答';
